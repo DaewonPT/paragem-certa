@@ -83,7 +83,7 @@ class RelatoNoCartaoTest {
         File(contexto.noBackupFilesDir, "conta.json").delete()
         File(contexto.filesDir, "config.json").delete()
         val conta = Conta(contexto, servidor, Repositorio(bd, CarrisMetropolitana(http), Transitous(http), GeoApi(http)))
-        val configuracoes = Configuracoes(contexto, servidor).also { runBlocking { it.aoAbrir() } }
+        val configuracoes = Configuracoes(contexto, servidor, comunidadePermitida = true).also { runBlocking { it.aoAbrir() } }
         comunidade = Comunidade(servidor, conta, configuracoes, preferencias)
     }
 

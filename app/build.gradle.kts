@@ -62,9 +62,12 @@ android {
         create("pessoal") {
             dimension = "distribuicao"
             applicationIdSuffix = ".pessoal"
+            buildConfigField("boolean", "COMUNIDADE_PERMITIDA", "true")
         }
         create("play") {
             dimension = "distribuicao"
+            // A Google não deixa ligar à distância funções que não reviu: na Play a comunidade e as correções só chegam numa versão nova.
+            buildConfigField("boolean", "COMUNIDADE_PERMITIDA", "false")
         }
     }
 

@@ -119,7 +119,7 @@ class CorrigirTest {
         File(contexto.filesDir, "config.json").delete()
         repositorio = Repositorio(bd, CarrisMetropolitana(http), Transitous(http), GeoApi(http))
         conta = Conta(contexto, servidor, repositorio)
-        configuracoes = Configuracoes(contexto, servidor)
+        configuracoes = Configuracoes(contexto, servidor, comunidadePermitida = true)
         comunidade = Comunidade(servidor, conta, configuracoes, preferencias)
     }
 

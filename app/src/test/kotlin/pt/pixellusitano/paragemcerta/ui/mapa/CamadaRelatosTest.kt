@@ -107,7 +107,7 @@ class CamadaRelatosTest {
         File(contexto.noBackupFilesDir, "conta.json").delete()
         File(contexto.filesDir, "config.json").delete()
         conta = Conta(contexto, servidor, Repositorio(bd, CarrisMetropolitana(http), Transitous(http), GeoApi(http)))
-        configuracoes = Configuracoes(contexto, servidor)
+        configuracoes = Configuracoes(contexto, servidor, comunidadePermitida = true)
         comunidade = Comunidade(servidor, conta, configuracoes, preferencias)
     }
 

@@ -110,7 +110,7 @@ class FotoDeRuaTest {
     @Before fun preparar() {
         File(contexto.noBackupFilesDir, "conta.json").delete()
         File(contexto.filesDir, "config.json").delete()
-        configuracoes = Configuracoes(contexto, servidor)
+        configuracoes = Configuracoes(contexto, servidor, comunidadePermitida = true)
         comunidade = Comunidade(servidor, Conta(contexto, servidor, repositorio), configuracoes, preferencias)
     }
 
