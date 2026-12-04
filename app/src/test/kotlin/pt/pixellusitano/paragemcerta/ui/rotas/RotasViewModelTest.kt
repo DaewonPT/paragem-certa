@@ -34,6 +34,7 @@ import pt.pixellusitano.paragemcerta.core.rede.Resultado
 import pt.pixellusitano.paragemcerta.core.rotas.etiquetas
 import pt.pixellusitano.paragemcerta.core.rotas.ordenar
 import pt.pixellusitano.paragemcerta.dados.fixture
+import pt.pixellusitano.paragemcerta.ui.inicio.InicioViewModel
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
@@ -78,7 +79,10 @@ class RotasViewModelTest {
             pedidosAgora += hora to cursor
             planearAgora(cursor)
         },
+        nomearLugar = { lat, lon -> morada?.let { Lugar(it, lat, lon, TipoLugar.MORADA) } },
     )
+
+    private var morada: String? = "Rua do Cais 1"
 
     private fun plano(vararg itinerarios: Itinerario, anterior: String? = null, seguinte: String? = null) =
         Resultado.Ok(PlanoRotas(itinerarios.toList(), anterior, seguinte))
@@ -475,6 +479,162 @@ class RotasViewModelTest {
         vm.abrir(null)
         vm.abrir(b)
         assertEquals(false, vm.preparar.value)
+    }
+
+    @Test fun trocarDoisLugaresGuardaAHora() = runTest(despachante) {
+        val vm = vm()
+        vm.definirOrigem(cais)
+        vm.definirDestino(oriente)
+        vm.definirHora(TipoHora.PARTIR, LocalTime.of(10, 0))
+        advanceUntilIdle()
+        assertTrue(vm.pedido.value.podeTrocar(comPosicao = false))
+        vm.trocar()
+        advanceUntilIdle()
+        assertEquals(PedidoRotas(oriente, cais, TipoHora.PARTIR, LocalTime.of(10, 0)), vm.pedido.value)
+        assertEquals(oriente to cais, pedidos.last())
+    }
+
+    @Test fun trocarAMinhaPosicaoFixaOSitioDeAgoraEVoltaAoGps() = runTest(despachante) {
+        val vm = vm()
+        vm.definirDestino(oriente)
+        vm.definirPosicao(cais.lat to cais.lon)
+        advanceUntilIdle()
+        assertTrue(vm.pedido.value.podeTrocar(vm.comPosicao.value))
+        vm.trocar()
+        // Até chegar a morada, "Ponto no mapa": os textos da viagem dizem "Chegaste a …".
+        assertEquals(InicioViewModel.PONTO_NO_MAPA, vm.pedido.value.destino?.nome)
+        advanceUntilIdle()
+        assertEquals(oriente, vm.pedido.value.origem)
+        assertEquals(Lugar("Rua do Cais 1", cais.lat, cais.lon, TipoLugar.POSICAO), vm.pedido.value.destino)
+        assertEquals(oriente, pedidos.last().first)
+        assertEquals(cais.lat to cais.lon, pedidos.last().second.let { it.lat to it.lon })
+        // O destino ficou o sítio do toque: andar não volta a procurar.
+        val feitos = pedidos.size
+        vm.definirPosicao(38.75 to -9.30)
+        advanceUntilIdle()
+        assertEquals(feitos, pedidos.size)
+        // Trocar de novo: a partida volta a ser a posição ao vivo, já a nova.
+        vm.trocar()
+        advanceUntilIdle()
+        assertNull(vm.pedido.value.origem)
+        assertEquals(oriente, vm.pedido.value.destino)
+        assertEquals(38.75, pedidos.last().first.lat, 0.0)
+    }
+
+    @Test fun semDestinoOuSemPosicaoNaoTroca() = runTest(despachante) {
+        val vm = vm()
+        assertFalse(vm.pedido.value.podeTrocar(comPosicao = true))
+        vm.trocar()
+        assertEquals(PedidoRotas(), vm.pedido.value)
+        vm.definirDestino(oriente)
+        advanceUntilIdle()
+        assertFalse(vm.pedido.value.podeTrocar(comPosicao = false))
+        assertFalse(vm.comPosicao.value)
+        vm.trocar()
+        assertEquals(PedidoRotas(destino = oriente), vm.pedido.value)
+        vm.definirPosicao(cais.lat to cais.lon)
+        assertTrue(vm.comPosicao.value)
+        assertTrue(vm.pedido.value.podeTrocar(vm.comPosicao.value))
+    }
+
+    @Test fun chegadaSemMoradaFicaPontoNoMapa() = runTest(despachante) {
+        morada = null
+        val vm = vm()
+        vm.definirDestino(oriente)
+        vm.definirPosicao(cais.lat to cais.lon)
+        vm.trocar()
+        advanceUntilIdle()
+        assertEquals(Lugar(InicioViewModel.PONTO_NO_MAPA, cais.lat, cais.lon, TipoLugar.POSICAO), vm.pedido.value.destino)
+    }
+
+    @Test fun chegadaDaPosicaoGuardadaPassaUmaVezParaOFixFrescoEFechaARotaAberta() = runTest(despachante) {
+        resposta = plano(rota("736", 5, 20))
+        val vm = vm()
+        vm.definirDestino(oriente)
+        vm.posicaoGuardada(41.15 to -8.61) // a última conhecida, de outra terra
+        advanceUntilIdle()
+        vm.trocar()
+        advanceUntilIdle()
+        assertEquals(41.15, vm.pedido.value.destino!!.lat, 0.0)
+        vm.abrir((vm.estado.value as EstadoRotas.Prontas).itinerarios.first())
+        vm.definirPosicao(cais.lat to cais.lon) // o fix fresco
+        advanceUntilIdle()
+        assertEquals(Lugar("Rua do Cais 1", cais.lat, cais.lon, TipoLugar.POSICAO), vm.pedido.value.destino)
+        assertEquals(cais.lat, pedidos.last().second.lat, 0.0)
+        assertNull(vm.aberto.value) // a rota aberta ia para o sítio errado
+        val feitos = pedidos.size
+        vm.definirPosicao(38.75 to -9.30) // depois disso, andar já não muda a chegada
+        advanceUntilIdle()
+        assertEquals(cais.lat, vm.pedido.value.destino!!.lat, 0.0)
+        assertEquals(feitos, pedidos.size)
+    }
+
+    @Test fun aoVoltarAoEcraSemUltimaConhecidaAPosicaoDeAntesTambemSeCorrige() = runTest(despachante) {
+        val vm = vm()
+        vm.definirDestino(oriente)
+        vm.definirPosicao(cais.lat to cais.lon) // fix fresco da 1.ª visita
+        advanceUntilIdle()
+        vm.posicaoGuardada(null) // volta ao ecrã noutro sítio, sem última conhecida
+        vm.trocar()
+        advanceUntilIdle()
+        assertEquals(cais.lat, vm.pedido.value.destino!!.lat, 0.0)
+        vm.definirPosicao(38.75 to -9.30) // o fix fresco desta visita
+        advanceUntilIdle()
+        assertEquals(38.75, vm.pedido.value.destino!!.lat, 0.0)
+    }
+
+    @Test fun correcaoDaChegadaCaducaSemFixFresco() = runTest(despachante) {
+        val vm = vm()
+        vm.definirDestino(oriente)
+        vm.posicaoGuardada(cais.lat to cais.lon) // em casa, o GPS frio não responde
+        vm.trocar()
+        advanceUntilIdle()
+        agora = agora.plusSeconds(61) // passou o prazo de 60 s
+        vm.posicaoGuardada(38.75 to -9.30) // volta ao ecrã mais tarde, noutro sítio
+        vm.definirPosicao(38.75 to -9.30) // este fix já é andar: a chegada fica onde foi fixada
+        advanceUntilIdle()
+        assertEquals(cais.lat, vm.pedido.value.destino!!.lat, 0.0)
+    }
+
+    @Test fun mudarOPedidoAMaoTiraACorrecaoDaChegada() = runTest(despachante) {
+        val vm = vm()
+        vm.definirDestino(oriente)
+        vm.posicaoGuardada(41.15 to -8.61)
+        vm.trocar()
+        advanceUntilIdle()
+        vm.definirOrigem(null) // agora quer ir da posição ao vivo até ao sítio fixado
+        vm.definirPosicao(cais.lat to cais.lon)
+        advanceUntilIdle()
+        assertEquals(41.15, vm.pedido.value.destino!!.lat, 0.0)
+    }
+
+    @Test fun comAPartidaNoGpsEAChegadaFixadaTrocarInverteAsDuas() = runTest(despachante) {
+        val vm = vm()
+        vm.definirDestino(oriente)
+        vm.definirPosicao(cais.lat to cais.lon)
+        vm.trocar()
+        advanceUntilIdle()
+        val fixada = vm.pedido.value.destino!!
+        vm.definirOrigem(null)
+        vm.definirPosicao(38.75 to -9.30)
+        advanceUntilIdle()
+        vm.trocar()
+        advanceUntilIdle()
+        assertEquals(fixada, vm.pedido.value.origem)
+        assertEquals(38.75 to -9.30, vm.pedido.value.destino!!.let { it.lat to it.lon })
+        assertEquals(cais.lat, pedidos.last().first.lat, 0.0)
+    }
+
+    @Test fun viagemAteAMinhaPosicaoNaoVaiParaOsRecentes() = runTest(despachante) {
+        val vm = vm()
+        vm.definirDestino(oriente)
+        vm.definirPosicao(cais.lat to cais.lon)
+        advanceUntilIdle()
+        val antes = recentes.toList()
+        vm.trocar()
+        advanceUntilIdle()
+        assertEquals(TipoLugar.POSICAO, pedidos.last().second.tipo)
+        assertEquals(antes, recentes)
     }
 
     private val lisboa = ZoneId.of("Europe/Lisbon")

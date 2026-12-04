@@ -63,6 +63,7 @@ class RotasScreenshotTest {
         agora = agora,
         aoEscolherOrigem = {}, aoEscolherDestino = {}, aoMudarHora = { _, _ -> }, aoMudarFiltros = {},
         aoAbrirRota = {}, aoTentarOutraVez = {}, aoMaisCedo = {}, aoMaisTarde = {}, modifier = Modifier.width(360.dp),
+        podeTrocar = true, aoTrocar = {},
     )
 
     @Test fun rotas_claro() = captureRoboImage("src/test/screenshots/rotas_claro.png") {

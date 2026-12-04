@@ -26,6 +26,7 @@ import pt.pixellusitano.paragemcerta.core.regras.distanciaMetros
 import pt.pixellusitano.paragemcerta.core.rotas.etiquetas
 import pt.pixellusitano.paragemcerta.core.rotas.ordenar
 import pt.pixellusitano.paragemcerta.ui.comum.LISBOA_FUSO
+import pt.pixellusitano.paragemcerta.ui.inicio.InicioViewModel
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
@@ -64,6 +65,9 @@ data class PedidoRotas(
     val hora: LocalTime? = null,
 )
 
+/** Há destino, e a partida é um lugar ou a posição já conhecida (essa vai para a chegada como o sítio de agora). */
+fun PedidoRotas.podeTrocar(comPosicao: Boolean) = destino != null && (origem != null || comPosicao)
+
 const val MINHA_POSICAO = "A minha posição"
 
 /** A mesma hora hoje, ou amanhã se já passou (o minuto em curso ainda conta como hoje). */
@@ -100,6 +104,8 @@ class RotasViewModel(
     destino: Lugar? = null,
     /** Para "partir agora": as rotas já corrigidas com os atrasos da CM; null = [planear], como com hora escolhida. */
     private val planearAgora: (suspend (Lugar, Lugar, Instant, Filtros, String?) -> Resultado<PlanoRotas>)? = null,
+    /** A morada nestas coordenadas, para o nome da chegada fixada pelo [trocar]; null = sem morada ou sem rede. */
+    private val nomearLugar: suspend (Double, Double) -> Lugar? = { _, _ -> null },
 ) : ViewModel() {
     private val _pedido = MutableStateFlow(PedidoRotas(origem, destino))
     val pedido: StateFlow<PedidoRotas> = _pedido.asStateFlow()
@@ -130,6 +136,17 @@ class RotasViewModel(
     val preparar: StateFlow<Boolean> = _preparar.asStateFlow()
 
     private var posicao: Pair<Double, Double>? = null
+    private val _comPosicao = MutableStateFlow(false)
+    val comPosicao: StateFlow<Boolean> = _comPosicao.asStateFlow()
+    /** A [posicao] é a última conhecida ao entrar no ecrã (pode ser de outro sítio), ainda sem o fix fresco. */
+    private var posicaoAntiga = true
+
+    /**
+     * Até quando o fix fresco ainda corrige, uma vez, a chegada que o [trocar] fixou numa [posicaoAntiga]; null = nada a corrigir.
+     * Com prazo: o pedido do fix desiste aos ~30 s sem resposta (GPS frio em casa) e um fix de outra visita ao ecrã já é andar.
+     */
+    private var corrigirChegadaAte: Instant? = null
+    private var nomear: Job? = null
     private var procura: Job? = null
 
     /** A hora da última procura (null = nenhuma). */
@@ -155,13 +172,52 @@ class RotasViewModel(
     }
 
     fun definirOrigem(l: Lugar?) {
+        corrigirChegadaAte = null
         _pedido.update { it.copy(origem = l) }
         procurar()
     }
 
     fun definirDestino(l: Lugar) {
+        corrigirChegadaAte = null
         _pedido.update { it.copy(destino = l) }
         procurar()
+    }
+
+    /**
+     * Troca a partida com a chegada; a hora fica. "A minha posição" vai para a chegada fixa no sítio de agora (andar não muda o
+     * destino) e, ao voltar à partida numa ida e volta, torna a seguir o GPS.
+     */
+    fun trocar() {
+        val p = _pedido.value
+        val destino = p.destino ?: return
+        val de = p.origem
+        corrigirChegadaAte = null
+        // Com a partida já no GPS, a chegada fixada fica partida fixa: senão as duas pontas eram a posição de agora.
+        val origem = if (destino.tipo == TipoLugar.POSICAO && de != null) null else destino
+        if (de != null) {
+            _pedido.update { it.copy(origem = origem, destino = de) }
+            procurar()
+            return
+        }
+        val (lat, lon) = posicao ?: return
+        _pedido.update { it.copy(origem = origem) }
+        corrigirChegadaAte = if (posicaoAntiga) relogio().plusSeconds(PRAZO_CORRECAO_S) else null
+        fixarChegada(lat, lon)
+    }
+
+    /**
+     * A chegada no sítio dado, com tipo POSICAO (não vai para os recentes e volta à partida como o GPS). Os textos da viagem dizem
+     * "Chegaste a …": começa como "Ponto no mapa", como um toque no mapa, e passa ao nome da morada quando ele chega.
+     */
+    private fun fixarChegada(lat: Double, lon: Double) {
+        val chegada = Lugar(InicioViewModel.PONTO_NO_MAPA, lat, lon, TipoLugar.POSICAO)
+        _pedido.update { it.copy(destino = chegada) }
+        procurar()
+        nomear?.cancel()
+        nomear = viewModelScope.launch {
+            val nome = nomearLugar(lat, lon)?.nome ?: return@launch
+            _pedido.update { if (it.destino == chegada) it.copy(destino = chegada.copy(nome = nome)) else it }
+        }
     }
 
     fun definirHora(tipo: TipoHora, hora: LocalTime?) {
@@ -169,10 +225,35 @@ class RotasViewModel(
         procurar()
     }
 
-    /** Volta a procurar na primeira posição e quando a nova está a mais de 100 m da anterior (o fix fresco depois da última conhecida); o ruído do GPS não repete o pedido. */
+    /**
+     * A última posição conhecida, ao entrar no ecrã (também ao voltar de outro separador ou da viagem): serve logo de partida, mas pode
+     * ser de outro sítio, por isso o fix fresco ainda corrige uma chegada fixada nela. Sem ela fica a de antes, que também já é antiga.
+     */
+    fun posicaoGuardada(p: Pair<Double, Double>?) {
+        posicaoAntiga = true
+        if (p != null) mudarPosicao(p)
+    }
+
+    /** O fix fresco. Uma chegada fixada numa posição antiga passa uma vez para ele; depois disso andar já não a muda. */
     fun definirPosicao(p: Pair<Double, Double>) {
+        posicaoAntiga = false
+        val prazo = corrigirChegadaAte
+        corrigirChegadaAte = null
+        val fixada = _pedido.value.destino?.takeIf { prazo != null && relogio().isBefore(prazo) && it.tipo == TipoLugar.POSICAO }
+        if (fixada != null && distanciaMetros(fixada.lat, fixada.lon, p.first, p.second) > PERTO_METROS) {
+            posicao = p
+            abrir(null) // a rota aberta ia para o sítio errado
+            fixarChegada(p.first, p.second)
+            return
+        }
+        mudarPosicao(p)
+    }
+
+    /** Volta a procurar na primeira posição e quando a nova está a mais de 100 m da anterior; o ruído do GPS não repete o pedido. */
+    private fun mudarPosicao(p: Pair<Double, Double>) {
         val anterior = posicao
         posicao = p
+        _comPosicao.value = true
         val mudou = anterior == null || distanciaMetros(anterior.first, anterior.second, p.first, p.second) > PERTO_METROS
         if (mudou && _pedido.value.origem == null) procurar()
     }
@@ -270,8 +351,11 @@ class RotasViewModel(
                 _estado.value = EstadoRotas.ACarregar
                 procura = viewModelScope.launch {
                     delay(espera)
-                    // A posição atual guarda-se só pelo nome: GPS cru enchia os recentes de cópias.
-                    registarRecente(if (origem.tipo == TipoLugar.POSICAO) Lugar(MINHA_POSICAO, 0.0, 0.0, TipoLugar.POSICAO) else origem, destino)
+                    // A posição atual guarda-se só pelo nome: GPS cru enchia os recentes de cópias. Uma chegada fixada pelo trocar
+                    // não se guarda: é só o sítio onde a pessoa estava naquele momento.
+                    if (destino.tipo != TipoLugar.POSICAO) {
+                        registarRecente(if (origem.tipo == TipoLugar.POSICAO) Lugar(MINHA_POSICAO, 0.0, 0.0, TipoLugar.POSICAO) else origem, destino)
+                    }
                     val agora = relogio()
                     procuradaEm = agora
                     val hora = p.hora?.let { proximaOcorrencia(it, agora.atZone(LISBOA_FUSO)).toInstant() } ?: agora
@@ -302,6 +386,7 @@ class RotasViewModel(
     private companion object {
         const val PERTO_METROS = 100.0
         const val ESPERA_FILTROS_MS = 700L
+        const val PRAZO_CORRECAO_S = 60L
         val VALIDADE_LISTA: Duration = Duration.ofMinutes(10)
     }
 }

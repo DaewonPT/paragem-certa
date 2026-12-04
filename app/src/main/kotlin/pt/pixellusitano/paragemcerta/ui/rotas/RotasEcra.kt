@@ -30,6 +30,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -49,6 +51,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -111,6 +114,7 @@ fun RotasEcra(
             repositorio::planear, repositorio::registarRecente, repositorio::linhasComAlerta,
             preferencias.filtros, preferencias::definirFiltros, { repositorio.proximasPartidas(it) }, origem = origem, destino = destino,
             planearAgora = { de, para, agora, f, cursor -> repositorio.planearComTempoReal(de, para, agora, f, { PRAZO_CHEGADAS }, cursor) },
+            nomearLugar = repositorio::lugarEm,
         )
     }
     val pedido by vm.pedido.collectAsStateWithLifecycle()
@@ -120,6 +124,7 @@ fun RotasEcra(
     val aberto by vm.aberto.collectAsStateWithLifecycle()
     val seguida by vm.seguida.collectAsStateWithLifecycle()
     val preparar by vm.preparar.collectAsStateWithLifecycle()
+    val comPosicao by vm.comPosicao.collectAsStateWithLifecycle()
     // Os relatos confirmados das linhas das rotas que estão no ecrã: um pedido por lista de rotas (a cache de 2 min evita repetir),
     // só quando a pessoa pede as rotas; com a comunidade desligada a Comunidade não pede nada e a lista fica vazia.
     val linhas = remember(estado) { linhasDasRotas((estado as? EstadoRotas.Prontas)?.itinerarios.orEmpty()) }
@@ -140,7 +145,7 @@ fun RotasEcra(
     }
 
     LaunchedEffect(Unit) {
-        ultimaPosicao(contexto)?.let(vm::definirPosicao)
+        vm.posicaoGuardada(ultimaPosicao(contexto))
         pedirPosicaoAtual(contexto, vm::definirPosicao)
     }
     // Ao voltar ao ecrã (da app, de outro separador ou da viagem), a lista de "partir agora" com mais de 10 min procura-se de novo.
@@ -175,6 +180,7 @@ fun RotasEcra(
             aoAbrirRota = vm::abrir, aoTentarOutraVez = vm::tentarOutraVez,
             aoMaisCedo = vm::maisCedo, aoMaisTarde = vm::maisTarde,
             relatos = relatos, lista = lista,
+            podeTrocar = pedido.podeTrocar(comPosicao), aoTrocar = vm::trocar,
         )
         else -> EscolherLugarEcra(
             titulo = stringResource(if (campo == Campo.ORIGEM) R.string.rotas_de else R.string.rotas_para),
@@ -232,6 +238,9 @@ fun RotasConteudo(
     relatos: List<RelatoRemoto> = emptyList(),
     /** A posição da lista: o [RotasEcra] dá a de [rememberListaDasRotas]. */
     lista: LazyListState = rememberLazyListState(),
+    /** Ver [podeTrocar]: sem isso o botão de trocar a partida com a chegada fica desligado. */
+    podeTrocar: Boolean = false,
+    aoTrocar: () -> Unit = {},
 ) {
     var escolherHora by remember { mutableStateOf<TipoHora?>(null) }
     val cores = MaterialTheme.colorScheme
@@ -241,15 +250,24 @@ fun RotasConteudo(
     Column(modifier.fillMaxSize().background(cores.background)) {
         FaixaAzulejo {
             CartaoAzulejo(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp)) {
-                CampoLugar(
-                    Icones.Posicao, stringResource(R.string.rotas_de), pedido.origem?.nome ?: stringResource(R.string.rotas_minha_posicao),
-                    vazio = false, aoTocar = aoEscolherOrigem,
-                )
-                HorizontalDivider(color = cores.outlineVariant)
-                CampoLugar(
-                    Icones.Lugar, stringResource(R.string.rotas_para), pedido.destino?.nome ?: stringResource(R.string.pesquisa_dica),
-                    vazio = pedido.destino == null, aoTocar = aoEscolherDestino,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        CampoLugar(
+                            Icones.Posicao, stringResource(R.string.rotas_de), pedido.origem?.nome ?: stringResource(R.string.rotas_minha_posicao),
+                            vazio = false, aoTocar = aoEscolherOrigem,
+                        )
+                        HorizontalDivider(color = cores.outlineVariant)
+                        CampoLugar(
+                            Icones.Lugar, stringResource(R.string.rotas_para), pedido.destino?.nome ?: stringResource(R.string.pesquisa_dica),
+                            vazio = pedido.destino == null, aoTocar = aoEscolherDestino,
+                        )
+                    }
+                    // O ícone de trocar é horizontal; rodado fica ↑↓, entre o "De" e o "Para".
+                    IconButton(
+                        onClick = aoTrocar, enabled = podeTrocar, modifier = Modifier.padding(end = 4.dp).size(48.dp),
+                        colors = IconButtonDefaults.iconButtonColors(contentColor = cores.primary),
+                    ) { Icon(Icones.Trocar, stringResource(R.string.rotas_trocar), Modifier.rotate(90f)) }
+                }
             }
         }
         LazyColumn(

@@ -3,15 +3,22 @@ package pt.pixellusitano.paragemcerta.ui.rotas
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -46,14 +53,27 @@ class RotasAzulejoTest {
     private var origens = 0
     private var destinos = 0
 
+    private var trocas = 0
+
     @Composable
-    private fun Rotas() = RotasConteudo(
+    private fun Rotas(podeTrocar: Boolean = false) = RotasConteudo(
         pedido = PedidoRotas(destino = Lugar("Oriente", 38.7678, -9.0990, TipoLugar.LOCAL)),
         estado = EstadoRotas.Prontas(rotas, etiquetas(rotas)), filtros = Filtros(),
         alertas = emptySet(), agora = Instant.parse("2026-11-01T02:20:00Z"),
         aoEscolherOrigem = { origens++ }, aoEscolherDestino = { destinos++ }, aoMudarHora = { _, _ -> }, aoMudarFiltros = {},
         aoAbrirRota = {}, aoTentarOutraVez = {}, aoMaisCedo = {}, aoMaisTarde = {}, modifier = Modifier.width(360.dp),
+        podeTrocar = podeTrocar, aoTrocar = { trocas++ },
     )
+
+    @Test fun botaoDeTrocarTemNomeEFicaDesligadoSemPoderTrocar() {
+        var pode by mutableStateOf(false)
+        regra.setContent { TemaParagemCerta(ModoTema.CLARO) { Rotas(pode) } }
+        val botao = regra.onNodeWithContentDescription("Trocar partida e chegada")
+        botao.assertIsNotEnabled()
+        pode = true
+        botao.assertIsEnabled().assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(1, trocas)
+    }
 
     @Test fun deParaFicamNaFaixaEOsDoisCamposAbremOEscolherLugar() {
         regra.setContent { TemaParagemCerta(ModoTema.CLARO) { Rotas() } }

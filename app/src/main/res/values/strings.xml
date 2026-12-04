@@ -168,6 +168,7 @@
     <string name="rotas_de">De</string>
     <string name="rotas_para">Para</string>
     <string name="rotas_minha_posicao">A minha posição</string>
+    <string name="rotas_trocar">Trocar partida e chegada</string>
     <string name="rotas_partir_agora">Partir agora</string>
     <string name="rotas_partir_as">Partir às</string>
     <string name="rotas_chegar_as">Chegar às</string>
