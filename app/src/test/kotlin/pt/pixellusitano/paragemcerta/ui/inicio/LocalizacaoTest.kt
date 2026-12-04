@@ -89,6 +89,11 @@ class LocalizacaoTest {
         val texto = RuntimeEnvironment.getApplication().getString(R.string.loc_texto)
         assertTrue("a posição vai nos pedidos ao Transitous", "Transitous" in texto)
         assertFalse("a posição sai do telemóvel", "fica no telemóvel" in texto)
+        assertTrue("a viagem usa-a com o ecrã desligado", "ecrã desligado" in texto)
+        assertTrue("o mapa pede a zona ao OpenFreeMap", "OpenFreeMap" in texto)
+        val naViagem = RuntimeEnvironment.getApplication().getString(R.string.prep_localizacao_texto)
+        assertFalse("o mapa da viagem pede a zona ao OpenFreeMap", "fica no telemóvel" in naViagem)
+        assertTrue("ecrã desligado" in naViagem && "OpenFreeMap" in naViagem)
     }
 
     @Test fun pedeAPosicaoAtual() {

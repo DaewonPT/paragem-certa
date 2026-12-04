@@ -20,7 +20,7 @@
 
     <!-- Início e localização -->
     <string name="loc_titulo">Paragens perto de ti</string>
-    <string name="loc_texto">A Paragem Certa usa a tua localização para mostrar as paragens e as chegadas mais próximas, e só enquanto a app está aberta. A posição não vai para o servidor da Paragem Certa, mas vai nos pedidos ao Transitous, o serviço que dá as paragens e as rotas.</string>
+    <string name="loc_texto">A Paragem Certa usa a tua localização para mostrar as paragens e as chegadas mais próximas, enquanto a app está aberta. Durante uma viagem, também a usa com o ecrã desligado, até a viagem acabar. A posição não vai para o servidor da Paragem Certa, mas vai nos pedidos ao Transitous, o serviço que dá as paragens e as rotas, e o mapa pede ao OpenFreeMap as imagens da zona onde estás.</string>
     <string name="loc_aceitar">Permitir localização</string>
     <string name="loc_recusar">Agora não</string>
     <string name="centrar_posicao">Centrar na minha posição</string>
@@ -340,7 +340,7 @@
     <string name="prep_comecar_mesmo">Começar à mesma</string>
     <string name="prep_abrir_definicoes">Abrir definições</string>
     <string name="prep_localizacao_titulo">Localização precisa</string>
-    <string name="prep_localizacao_texto">Para te avisar na paragem certa, a Paragem Certa precisa de saber onde estás com precisão durante a viagem. A posição fica no telemóvel. Sem ela, os avisos seguem só o horário.</string>
+    <string name="prep_localizacao_texto">Para te avisar na paragem certa, a Paragem Certa precisa de saber onde estás com precisão durante a viagem, também com o ecrã desligado. Sem isso, os avisos seguem só o horário. A posição não vai para o servidor da Paragem Certa, mas o mapa da viagem pede ao OpenFreeMap as imagens da zona onde estás.</string>
     <string name="prep_localizacao_permitir">Permitir localização precisa</string>
     <string name="prep_localizacao_horario">Começar pelo horário</string>
     <string name="prep_servico_titulo">Localização necessária</string>
