@@ -294,6 +294,17 @@ describe("política de privacidade, termos e guia do autor", () => {
     expect(en).toContain("Queued emails to your address stay until they are sent, 30 days at most");
   });
 
+  it("privacidadeDizALocalizacaoPrecisaOHttpsEAPosicaoDoWidget", async () => {
+    // O que a Play pede: o uso da localização precisa, a cifra em trânsito e o que fica guardado no telemóvel.
+    const { pt, en } = await politica();
+    expect(pt).toContain("durante uma viagem, também com o ecrã desligado");
+    expect(pt).toContain("vão cifrados (HTTPS)");
+    expect(pt).toContain("guarda no telemóvel a última posição que leu");
+    expect(en).toContain("during a trip, also with the screen off");
+    expect(en).toContain("are encrypted (HTTPS)");
+    expect(en).toContain("keeps on your phone the last position it read");
+  });
+
   it("privacidadeDizQueOcultarFicaNoTelemovel", async () => {
     const { pt, en } = await politica();
     expect(pt).toContain('O que ocultas com "Ocultar este relato" fica só no teu telemóvel');
