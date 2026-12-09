@@ -186,15 +186,15 @@ private const val MAX_A_PE_MENOS_A_PE_MIN = 10
 /**
  * Pedido de rotas do MOTIS (Transitous) com os filtros da Paragem Certa. O tempo máximo a pé vai sempre (o "menos a pé" nunca
  * passa dos 10 min); a ordem não vai (faz-se na app). [cursor] pede a página "mais cedo" ou "mais tarde" de uma resposta anterior.
- * [largo], para o pedido que começa 20 min antes de agora: todas as rotas de uma janela de 40 min (até 24; pelo menos 12). Com a
- * janela normal, de 15 min, no centro e de dia as 12 já tinham todas passado.
+ * Pede todas as rotas de uma janela de 40 min, e o MOTIS só a alarga se houver menos de 5: um mínimo maior juntava às da noite as da
+ * manhã seguinte. [largo] é para o pedido que começa 20 min antes de agora: até 24 em vez de 16, para ficarem as que ainda vêm.
  */
 fun urlPlano(
     base: String, de: Lugar, para: Lugar, hora: Instant, chegarAs: Boolean, filtros: Filtros, cursor: String? = null, largo: Boolean = false,
 ): String = buildString {
     append("$base/api/v6/plan?fromPlace=${de.lat},${de.lon}&toPlace=${para.lat},${para.lon}")
     append("&time=${hora.truncatedTo(ChronoUnit.SECONDS)}&arriveBy=$chegarAs")
-    append(if (largo) "&numItineraries=12&maxItineraries=24&searchWindow=2400" else "&numItineraries=12&maxItineraries=16")
+    append("&numItineraries=5&maxItineraries=${if (largo) 24 else 16}&searchWindow=2400")
     append("&language=pt")
     val aPeSegundos = (if (filtros.menosAPe) minOf(filtros.maxAPeMin, MAX_A_PE_MENOS_A_PE_MIN) else filtros.maxAPeMin) * 60
     append("&maxPreTransitTime=$aPeSegundos&maxPostTransitTime=$aPeSegundos")
@@ -213,16 +213,19 @@ object TransitousParser {
     /** Itinerários do /api/v6/plan; um itinerário com um veículo cancelado é descartado. */
     fun rotas(json: String): List<Itinerario> = plano(json).itinerarios
 
-    /** Os itinerários do /api/v6/plan com os cursores das páginas "mais cedo" e "mais tarde". */
-    fun plano(json: String): PlanoRotas {
+    /** Os itinerários do /api/v6/plan com os cursores das páginas "mais cedo" e "mais tarde"; [acessivel]: ver [itinerarios]. */
+    fun plano(json: String, acessivel: Boolean = false): PlanoRotas {
         val plano = JSON.decodeFromString<PlanoJson>(json)
-        return PlanoRotas(itinerarios(plano), plano.previousPageCursor, plano.nextPageCursor)
+        return PlanoRotas(itinerarios(plano, acessivel), plano.previousPageCursor, plano.nextPageCursor)
     }
 
-    private fun itinerarios(plano: PlanoJson): List<Itinerario> =
+    /**
+     * Um troço a pé cancelado é um caminho que o Transitous não achou: num pedido normal só não o sabe desenhar (do comboio para o metro
+     * no Rossio) e a rota fica; num pedido [acessivel] quer dizer que não há caminho sem barreiras, e a rota sai.
+     */
+    private fun itinerarios(plano: PlanoJson, acessivel: Boolean): List<Itinerario> =
         plano.itineraries
-            // Só os veículos: o Transitous marca como cancelado o troço a pé entre estações que não sabe desenhar (comboio e metro no Rossio).
-            .filter { it.legs.isNotEmpty() && it.legs.none { l -> l.cancelled && l.mode != "WALK" } }
+            .filter { it.legs.isNotEmpty() && it.legs.none { l -> l.cancelled && (acessivel || l.mode != "WALK") } }
             .map { it ->
                 Itinerario(
                     etapas = it.legs.map { l ->
@@ -385,7 +388,7 @@ class Transitous(private val http: Http, private val base: String = "https://api
     suspend fun planear(
         de: Lugar, para: Lugar, hora: Instant, chegarAs: Boolean, filtros: Filtros, cursor: String? = null, largo: Boolean = false,
     ): Resultado<PlanoRotas> =
-        http.pedir(urlPlano(base, de, para, hora, chegarAs, filtros, cursor, largo), TransitousParser::plano)
+        http.pedir(urlPlano(base, de, para, hora, chegarAs, filtros, cursor, largo)) { TransitousParser.plano(it, filtros.acessivel) }
 
     suspend fun lugarEm(lat: Double, lon: Double): Resultado<Lugar?> =
         http.pedir("$base/api/v1/reverse-geocode?place=$lat,$lon", TransitousParser::lugarMaisProximo)

@@ -35,7 +35,7 @@ private class Candidata(val rota: Itinerario, val razao: Razao.Linha, val iguais
 /**
  * A rota da [lista] mais parecida com as [feitas], e porquê; null com menos de 3 viagens, com uma só rota ou sem nada que a distinga.
  * Nunca uma que chegue mais de 10 min depois da primeira (para chegar a uma hora, que saia mais de 10 min antes da última), que faça
- * andar bem mais a pé ou trocar mais vezes do que o costume, ou que peça um bilhete à parte. [grupos]: as rotas do cartão de cada uma (ver [agrupar]); a
+ * andar ou trocar bem mais do que o costume, ou que peça um bilhete à parte. [grupos]: as rotas do cartão de cada uma (ver [agrupar]); a
  * linha que costumas apanhar conta mesmo quando a que o cartão mostra é outra.
  */
 fun melhorParaTi(

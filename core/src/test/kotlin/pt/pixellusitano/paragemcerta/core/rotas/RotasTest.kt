@@ -67,7 +67,10 @@ class RotasTest {
     @Test fun soUmVeiculoCanceladoTiraARota() {
         val json = fixture("transitous-plan.json")
         // O troço a pé entre estações que o Transitous não sabe desenhar vem como cancelado, e a ligação faz-se na mesma.
-        assertEquals(3, TransitousParser.rotas(json.replaceFirst("\"mode\": \"WALK\"", "\"mode\": \"WALK\", \"cancelled\": true")).size)
+        val semCaminho = json.replaceFirst("\"mode\": \"WALK\"", "\"mode\": \"WALK\", \"cancelled\": true")
+        assertEquals(3, TransitousParser.plano(semCaminho).itinerarios.size)
+        // Com o filtro "Acessível" quer dizer que não há caminho sem barreiras: essa rota não se mostra.
+        assertEquals(TransitousParser.rotas(json).drop(1), TransitousParser.plano(semCaminho, acessivel = true).itinerarios)
         val semAutocarro = json.replaceFirst(Regex("(?m)^ {5}\"cancelled\": false"), "\"cancelled\": true") // o da etapa, e não o de uma paragem
         assertEquals(TransitousParser.rotas(json).drop(1), TransitousParser.rotas(semAutocarro))
     }
@@ -254,7 +257,7 @@ class RotasTest {
         val url = urlPlano("https://api.transitous.org", de, para, t0, chegarAs = false, Filtros())
         listOf("maxTransfers", "pedestrianProfile", "pedestrianSpeed", "transitModes", "pageCursor", "directModes").forEach { assertFalse("$it em $url", url.contains(it)) }
         // O tempo máximo a pé vai sempre (a omissão da app, 15 min, e a do servidor, 900 s, coincidem, mas é a app que decide).
-        listOf("arriveBy=false", "maxPreTransitTime=900", "maxPostTransitTime=900", "numItineraries=12", "maxItineraries=16", "language=pt")
+        listOf("arriveBy=false", "maxPreTransitTime=900", "maxPostTransitTime=900", "numItineraries=5", "maxItineraries=16", "searchWindow=2400", "language=pt")
             .forEach { assertTrue("falta $it em $url", url.contains(it)) }
     }
 
@@ -280,7 +283,7 @@ class RotasTest {
 
     @Test fun urlLargaPedeUmaJanelaDe40Min() {
         val url = urlPlano("https://api.transitous.org", de, para, t0, chegarAs = false, Filtros(), largo = true)
-        assertTrue(url, url.contains("time=2026-11-01T08:00:00Z&arriveBy=false&numItineraries=12&maxItineraries=24&searchWindow=2400&"))
+        assertTrue(url, url.contains("time=2026-11-01T08:00:00Z&arriveBy=false&numItineraries=5&maxItineraries=24&searchWindow=2400&"))
     }
 
     @Test fun paginaUsaOCursor() {
