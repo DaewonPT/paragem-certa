@@ -249,11 +249,10 @@ describe("Carris ao vivo", () => {
 
   it("carrisDesligadoDa403", async () => {
     const fetchFalso = vi.spyOn(globalThis, "fetch");
-    for (const segredos of [{}, { AMBIENTE: "teste", TESTE_INTERRUPTORES: JSON.stringify({ comunidade: true }) }] as Partial<Env>[]) {
-      const resposta = await pedir("/api/rt/carris", { metodo: "GET", segredos });
-      expect(resposta.status).toBe(403);
-      expect(await resposta.json()).toEqual({ erro: "desligado" });
-    }
+    const segredos = { AMBIENTE: "teste", TESTE_INTERRUPTORES: JSON.stringify({ carrisAoVivo: false }) } as Partial<Env>;
+    const resposta = await pedir("/api/rt/carris", { metodo: "GET", segredos });
+    expect(resposta.status).toBe(403);
+    expect(await resposta.json()).toEqual({ erro: "desligado" });
     expect(fetchFalso).not.toHaveBeenCalled();
   });
 

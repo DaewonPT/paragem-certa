@@ -5,7 +5,7 @@
     "conta": true,
     "comunidade": false,
     "correcoes": false,
-    "carrisAoVivo": false,
+    "carrisAoVivo": true,
     "metro": false
   },
   "comunidade": {
