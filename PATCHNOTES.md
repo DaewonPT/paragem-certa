@@ -2,6 +2,13 @@
 
 A versão mais recente aparece primeiro.
 
+## 0.6.0 — Rotas mais arrumadas e «Melhor para ti»
+
+- As linhas que saem da mesma paragem e te deixam na mesma paragem ficam num só cartão, com as próximas partidas de todas. A lista deixa de repetir a mesma linha a horas diferentes e mostra mais caminhos.
+- Ao abrires uma rota com várias partidas, escolhes a que queres apanhar.
+- «Melhor para ti»: depois de 3 viagens começadas na app, a rota mais parecida com as que costumas fazer fica em primeiro lugar, com a razão à vista. O que a app aprende fica no telemóvel, e «Apagar dados deste telemóvel» apaga-o.
+- Corrigido: de dia, no centro, «Partir agora» às vezes dizia que não havia ligações quando as havia.
+
 ## 0.5.9 — Trocar partida e chegada, e a Carris ao vivo
 
 - Nas Rotas há um botão para trocar a partida com a chegada. Se partires da tua posição, a chegada passa a ser o sítio onde estás, com o nome da rua.
