@@ -350,14 +350,26 @@ class RepositorioTest {
     private suspend fun Repositorio.corrigidas(agora: Instant = as0220, prazo: () -> Duration = tres) =
         (planearComTempoReal(daqui, oriente, agora, Filtros(), prazo) as Resultado.Ok).valor.itinerarios
 
-    @Test fun planearComTempoRealPede20MinAntesCom12E16() = runTest {
+    @Test fun planearComTempoRealPede20MinAntesComJanelaLarga() = runTest {
         val http = HttpPorUrl("plan" to listOf({ Resposta(200, fixture("transitous-plan.json")) }))
         val r = repo(http)
         r.planearComTempoReal(daqui, oriente, manha, Filtros(), tres)
         r.planearComTempoReal(daqui, oriente, manha, Filtros(), tres, cursor = "LATER|1")
         assertEquals(2, http.pedidos.size)
-        http.pedidos.forEach { assertTrue(it, it.contains("time=2026-10-26T04:40:00Z") && it.contains("numItineraries=12&maxItineraries=16")) }
+        http.pedidos.forEach { assertTrue(it, it.contains("time=2026-10-26T04:40:00Z") && it.contains("numItineraries=12&maxItineraries=24&searchWindow=2400")) }
         assertTrue(http.pedidos[1], http.pedidos[1].contains("pageCursor=LATER%7C1"))
+    }
+
+    @Test fun seAsRotasJaPassaramTodasPedeAsDeAgora() = runTest {
+        // A 1.ª resposta só tem rotas de há horas; a 2.ª, pedida a contar de agora, é a que se mostra.
+        val http = HttpPorUrl("plan" to listOf({ Resposta(200, fixture("transitous-plan.json")) }, { Resposta(200, fixture("transitous-plan.json")) }))
+        val depois = Instant.parse("2026-11-01T09:00:00Z")
+        val plano = (repo(http).planearComTempoReal(daqui, oriente, depois, Filtros(), tres) as Resultado.Ok).valor
+        assertEquals(2, http.pedidos.size)
+        assertTrue(http.pedidos[0], http.pedidos[0].contains("time=2026-11-01T08:40:00Z"))
+        assertTrue(http.pedidos[1], http.pedidos[1].contains("time=2026-11-01T09:00:00Z") && !http.pedidos[1].contains("searchWindow"))
+        assertEquals(3, plano.itinerarios.size)
+        assertEquals(null to null, plano.anterior to plano.seguinte) // os cursores são de outro pedido
     }
 
     @Test fun partidasPassadasSaemSempre() = runTest {

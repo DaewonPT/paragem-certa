@@ -644,12 +644,19 @@ class Repositorio(
             .filter { !it.partida.isBefore(agora) }
     }
 
-    /** [planearLargo] e depois [comTempoReal]. */
+    /** [planearLargo] e depois [comTempoReal]; se não sobrar nenhuma por partir, as rotas a contar de [agora] (sem páginas: os cursores são de outro pedido). */
     suspend fun planearComTempoReal(
         de: Lugar, para: Lugar, agora: Instant, filtros: Filtros, prazoChegadas: () -> Duration, cursor: String? = null,
     ): Resultado<PlanoRotas> =
         when (val r = planearLargo(de, para, agora, filtros, cursor)) {
-            is Resultado.Ok -> Resultado.Ok(r.valor.copy(itinerarios = comTempoReal(r.valor.itinerarios, agora, prazoChegadas)))
+            is Resultado.Ok -> {
+                val porPartir = comTempoReal(r.valor.itinerarios, agora, prazoChegadas)
+                if (porPartir.isNotEmpty() || cursor != null) Resultado.Ok(r.valor.copy(itinerarios = porPartir))
+                else when (val deAgora = planear(de, para, agora, false, filtros)) {
+                    is Resultado.Ok -> Resultado.Ok(PlanoRotas(deAgora.valor.itinerarios, null, null))
+                    is Resultado.Falha -> deAgora
+                }
+            }
             is Resultado.Falha -> r
         }
 

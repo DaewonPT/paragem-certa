@@ -270,9 +270,9 @@ class RotasTest {
         assertTrue(url(5).contains("maxPreTransitTime=300&maxPostTransitTime=300"))
     }
 
-    @Test fun urlLargaPede12E16() {
+    @Test fun urlLargaPedeUmaJanelaDe40Min() {
         val url = urlPlano("https://api.transitous.org", de, para, t0, chegarAs = false, Filtros(), largo = true)
-        assertTrue(url, url.contains("time=2026-11-01T08:00:00Z&arriveBy=false&numItineraries=12&maxItineraries=16&"))
+        assertTrue(url, url.contains("time=2026-11-01T08:00:00Z&arriveBy=false&numItineraries=12&maxItineraries=24&searchWindow=2400&"))
     }
 
     @Test fun paginaUsaOCursor() {
