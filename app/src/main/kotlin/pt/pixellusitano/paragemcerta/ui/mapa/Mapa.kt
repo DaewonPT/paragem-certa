@@ -102,6 +102,9 @@ private const val CAMADA_TRAJETO = "camada-trajeto"
 private const val CAMADA_TRAJETO_SETAS = "camada-trajeto-setas"
 private const val IMAGEM_SETA = "seta"
 private val SINAL_ANTIGO: Duration = Duration.ofMinutes(2)
+
+// A Carris lê-se de minuto a minuto e as posições já chegam com 1 a 2 min: com o limite da CM, quase todas esbatiam no fim de cada minuto.
+private val SINAL_ANTIGO_CARRIS: Duration = Duration.ofMinutes(4)
 private const val ZOOM_A_SEGUIR = 16.5
 
 // O autocarro do detalhe da rota: mais devagar do que as outras câmaras, para se ver de onde vem; a menos disto da paragem, vai a ela.
@@ -156,6 +159,10 @@ fun nomeGiraVisivel(zoom: Double) = zoom >= ZOOM_NOME_GIRA
 
 /** Os veículos da Carris levam o prefixo "carris:" no id (os números repetem-se entre operadores). */
 internal val Veiculo.daCarris get() = id.startsWith(PREFIXO_VEICULO_CARRIS)
+
+/** O veículo desenha-se esbatido: o último sinal já é velho para a fonte dele. */
+internal fun sinalAntigo(v: Veiculo, agora: Instant): Boolean =
+    Duration.between(v.ultimoSinal, agora) > if (v.daCarris) SINAL_ANTIGO_CARRIS else SINAL_ANTIGO
 
 /** Uma linha da Carris (as dos outros operadores do Transitous ainda não têm veículos ao vivo). */
 internal val RefLinha.daCarris get() = fonte == Fonte.TRANSITOUS && id.substringBefore(':') == OPERADOR_CARRIS
@@ -453,7 +460,7 @@ fun Mapa(
                     val (cor, corTexto) = coresDoVeiculo(v, coresLinhas, escuro)
                     addStringProperty("cor", cor)
                     addStringProperty("corTexto", corTexto)
-                    addBooleanProperty("antigo", Duration.between(v.ultimoSinal, agora) > SINAL_ANTIGO)
+                    addBooleanProperty("antigo", sinalAntigo(v, agora))
                 }
             }),
         )

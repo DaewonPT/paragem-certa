@@ -368,7 +368,7 @@ class Repositorio(
     /**
      * As posições da Carris ao vivo (do servidor, que guarda o GTFS-RT 30 s) de minuto a minuto, numa só leitura para todos os ecrãs
      * à vista. Sem servidor ou com o `carrisAoVivo` desligado dá null sem pedir, e volta a ver o interruptor daí a pouco (o config.json
-     * pode chegar depois de o ecrã abrir); numa falha dá null e espera como a CM.
+     * pode chegar depois de o ecrã abrir). Numa falha espera como a CM e dá a última leitura, se tiver menos de [VALIDADE_CARRIS].
      */
     private fun leiturasCarris(): Flow<AoVivoCarris?> = flow {
         var tentativa = 0
@@ -388,7 +388,7 @@ class Repositorio(
                     delay(Duration.between(relogio(), em.plus(INTERVALO_CARRIS)).toMillis().coerceIn(0, INTERVALO_CARRIS.toMillis()))
                 }
                 is Resultado.Falha -> {
-                    emit(null)
+                    emit(leituraCarris?.takeIf { (em, _) -> Duration.between(em, relogio()) < VALIDADE_CARRIS }?.second)
                     delay(pausaDepoisDeFalha(Fonte.CM, tentativa++).toMillis())
                 }
             }
@@ -421,7 +421,8 @@ class Repositorio(
                 for (c in lista) {
                     val idViagem = c.idViagem ?: continue
                     val veiculo = veiculos[viagemCarrisDeTransitous(idViagem)] ?: continue
-                    if (!aindaPorChegar(c, agora)) continue
+                    // A Carris repete o trip_id todos os dias: uma chegada daqui a mais de 3 h é de outro dia, não deste autocarro.
+                    if (!aindaPorChegar(c, agora) || c.programada.isAfter(agora.plus(MESMA_VIAGEM))) continue
                     val paragens = paragensDasViagens[idViagem] ?: run {
                         if (lidas >= MAX_VIAGENS_POR_ECRA) return@run null
                         lidas++
@@ -839,6 +840,8 @@ class Repositorio(
         val INTERVALO_VEICULOS: Duration = Duration.ofSeconds(15)
         val INTERVALO_CARRIS: Duration = Duration.ofMinutes(1)
         val ESPERA_SEM_CARRIS: Duration = Duration.ofSeconds(5)
+        val VALIDADE_CARRIS: Duration = Duration.ofMinutes(3)
+        val MESMA_VIAGEM: Duration = Duration.ofHours(3)
         const val PARAGEM_CARRIS = "pt-Carris_"
         const val MAX_VIAGENS_POR_ECRA = 3
         val VALIDADE_ALERTAS: Duration = Duration.ofMinutes(5)

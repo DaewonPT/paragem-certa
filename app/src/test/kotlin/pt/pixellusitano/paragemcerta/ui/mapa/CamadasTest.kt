@@ -89,6 +89,14 @@ private class RedeDoMapa : Http {
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w360dp-h780dp")
 class CamadasTest {
+    @Test fun sinalAntigoTemLimiteMaiorNaCarris() {
+        fun v(id: String) = Veiculo(id, "1", 38.7, -9.1, null, Instant.EPOCH)
+        assertFalse(sinalAntigo(v("carris:5247"), Instant.ofEpochSecond(200))) // 1 a 2 min do feed, 30 s do servidor e 1 min da app
+        assertTrue(sinalAntigo(v("carris:5247"), Instant.ofEpochSecond(241)))
+        assertFalse(sinalAntigo(v("2261"), Instant.ofEpochSecond(120)))
+        assertTrue(sinalAntigo(v("2261"), Instant.ofEpochSecond(121)))
+    }
+
     @get:Rule val regra = createComposeRule()
     @get:Rule val pasta = TemporaryFolder()
 

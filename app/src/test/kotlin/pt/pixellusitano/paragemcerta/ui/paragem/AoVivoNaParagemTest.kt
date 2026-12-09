@@ -84,9 +84,9 @@ private fun viagemJson(paragens: List<String>) =
     """{"startTime":"2026-11-03T10:00:00Z","endTime":"2026-11-03T11:00:00Z","legs":[{"startTime":"2026-11-03T10:00:00Z","endTime":"2026-11-03T11:00:00Z",""" +
         """"from":${ponto(paragens.first())},"to":${ponto(paragens.last())},"intermediateStops":[${paragens.drop(1).dropLast(1).joinToString(",") { ponto(it) }}]}]}"""
 
-private fun partidaJson(n: Int, em: Instant) =
-    """{"place":{"stopId":"$PARAGEM","scheduledDeparture":"$em"},"mode":"BUS","realTime":false,"headsign":"Restelo",""" +
-        """"routeId":"pt-Carris_76_0","routeShortName":"76","tripId":"${idDaViagem(n)}"}"""
+private fun partidaJson(n: Int, em: Instant, prevista: Instant? = null, id: String = idDaViagem(n)) =
+    """{"place":{"stopId":"$PARAGEM","scheduledDeparture":"$em","departure":"${prevista ?: em}"},"mode":"BUS","realTime":${prevista != null},"headsign":"Restelo",""" +
+        """"routeId":"pt-Carris_76_0","routeShortName":"76","tripId":"$id"}"""
 
 /** Os autocarros que a Carris diz que estão na estrada: viagem e `current_stop_sequence` de cada um. */
 private fun carrisJson(vararg veiculos: Pair<Int, Int>) = """{"atualizado":1,"veiculos":[""" +
@@ -238,6 +238,42 @@ class AoVivoNaParagemTest {
         assertEquals(1, viagensPedidas().size)
         assertTrue(viagensPedidas().single().contains("tripId=20261103_15%3A56_pt-Carris_5166_20260606_76_0_33"))
         assertEquals(0, vezes("horário"))
+    }
+
+    @Test fun comHoraPrevistaAsParagensJuntamSeAoAtraso() {
+        haViagens(seq = 4, 5166)
+        rede.partidas = listOf(partidaJson(5166, agora.plusSeconds(300), prevista = agora.plusSeconds(480)))
+        abrirParagem()
+        esperarPor { vezes("+3 · ao vivo, a 5 paragens") == 1 }
+        val descricao = regra.onNode(hasContentDescription("Linha 76 para Restelo", substring = true)).fetchSemanticsNode()
+            .config[SemanticsProperties.ContentDescription].single()
+        assertTrue(descricao, "atrasado 3 minutos, ao vivo, a 5 paragens" in descricao)
+    }
+
+    @Test fun aMesmaViagemDeAmanhaNaoLevaOAutocarroDeHoje() = runBlocking {
+        rede.carris = Resposta(200, carrisJson(5166 to 4))
+        val hoje = chegada(5166, 5)
+        val amanha = hoje.copy(programada = hoje.programada.plusSeconds(86_400), idViagem = idDaViagem(5166).replace("20261103", "20261104"))
+        val vivos = repositorio.aoVivoCarris(PARAGEM, flowOf(listOf(hoje, amanha))).first { it.isNotEmpty() }
+        assertEquals(setOf(hoje.idViagem), vivos.keys)
+        assertEquals(1, viagensPedidas().size)
+    }
+
+    @Test fun umaFalhaPassageiraNaoApagaOAoVivo() {
+        haViagens(seq = 4, 5166)
+        rede.partidas = listOf(partidaJson(5166, agora.plusSeconds(1200)))
+        abrirParagem()
+        esperarPor { vezes("ao vivo, a 5 paragens") == 1 }
+        rede.carris = Resposta(502, """{"erro":"fonte_falhou"}""")
+        passar(61_000)
+        esperarPor { rede.a("/api/rt/carris").size == 2 }
+        quadro()
+        quadro()
+        assertEquals(1, vezes("ao vivo, a 5 paragens"))
+        // Ao fim de 3 min sem outra leitura, já não se promete nada.
+        passar(180_000)
+        esperarPor { vezes("ao vivo") == 0 }
+        assertEquals(1, vezes("horário"))
     }
 
     @Test fun veiculoNaParagemDizAChegar() {

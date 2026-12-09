@@ -93,7 +93,8 @@ describe("Carris ao vivo", () => {
     const corpo = (await resposta.json()) as { atualizado: number; veiculos: VeiculoCarris[] };
     expect(corpo.atualizado).toBe(AGORA_S - 5);
     expect(corpo.veiculos).toHaveLength(1);
-    esperarVeiculo(corpo.veiculos[0], CONHECIDO);
+    // A Carris manda a última paragem servida; a app recebe a próxima.
+    esperarVeiculo(corpo.veiculos[0], { ...CONHECIDO, seq: CONHECIDO.seq + 1 });
   });
 
   it("tiraPosicoesVelhasSemParagemEDoFuturo", async () => {
@@ -237,7 +238,7 @@ describe("Carris ao vivo", () => {
       const resposta = await carris();
       expect(resposta.status).toBe(200);
       const corpo = (await resposta.json()) as { veiculos: VeiculoCarris[] };
-      esperarVeiculo(corpo.veiculos[0], CONHECIDO);
+      esperarVeiculo(corpo.veiculos[0], { ...CONHECIDO, seq: CONHECIDO.seq + 1 });
     }
     expect(fetchFalso).toHaveBeenCalledTimes(3);
     expect(put).toHaveBeenCalledTimes(2);

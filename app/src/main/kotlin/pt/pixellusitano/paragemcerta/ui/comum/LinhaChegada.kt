@@ -141,17 +141,16 @@ fun RotuloAtraso(programada: Instant, prevista: Instant?, limites: Limites, cor:
 }
 
 /**
- * [aoVivo] é o da Carris: toma o lugar do "horário", a verde; com tempo real do Transitous na chegada, esse é que se mostra.
- * O da CM vem em [Chegada.paragensEmFalta] e fica na cor do estado do atraso.
+ * As paragens que faltam ao autocarro: [aoVivo] na Carris, [Chegada.paragensEmFalta] na CM. Com hora prevista juntam-se à etiqueta do
+ * atraso, na cor dela; sem hora prevista (só na Carris) tomam o lugar do "horário", a verde.
  */
 @Composable
 fun LinhaChegada(c: Chegada, linha: Linha?, agora: Instant, limites: Limites = LocalLimites.current, aoVivo: AoVivo? = null) {
     val escuro = LocalEscuro.current
     val cor = CoresAtraso.cor(estado(c, limites), escuro)
-    val daCarris = aoVivo?.takeIf { c.prevista == null }?.paragensEmFalta
-    val texto = (daCarris ?: c.paragensEmFalta)?.let { textoAoVivo(it) }
-    // Com a estimativa da CM ainda no futuro, a etiqueta de atraso fica e as paragens juntam-se-lhe.
-    val comAtraso = daCarris == null && c.paragensEmFalta != null && !c.pelaPosicao
+    val texto = (aoVivo?.paragensEmFalta ?: c.paragensEmFalta)?.let { textoAoVivo(it) }
+    // Com a hora prevista pelo operador, a etiqueta de atraso fica e as paragens juntam-se-lhe.
+    val comAtraso = texto != null && c.prevista != null && !c.pelaPosicao
     val etiqueta = if (comAtraso) stringResource(R.string.atraso_e_ao_vivo, rotuloAtraso(c.programada, c.prevista, limites), texto!!) else texto
     val descricao = descricaoChegada(c, agora, limites, if (comAtraso) "${situacaoAtraso(c.programada, c.prevista, limites)}, $texto" else texto)
     Row(
@@ -173,8 +172,8 @@ fun LinhaChegada(c: Chegada, linha: Linha?, agora: Instant, limites: Limites = L
         )
         Column(horizontalAlignment = Alignment.End) {
             Text(rotuloTempo(c, agora, LISBOA_FUSO), color = cor, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleMedium)
-            // Por baixo do tempo: a etiqueta, na cor do estado (a da Carris continua verde), ou o RotuloAtraso de hoje.
-            if (etiqueta != null) Text(etiqueta, color = if (daCarris != null) CoresAtraso.cor(EstadoAtraso.A_HORAS, escuro) else cor, style = MaterialTheme.typography.labelSmall)
+            // Por baixo do tempo: a etiqueta, na cor do estado (verde sem hora prevista), ou o RotuloAtraso de hoje.
+            if (etiqueta != null) Text(etiqueta, color = if (c.prevista == null) CoresAtraso.cor(EstadoAtraso.A_HORAS, escuro) else cor, style = MaterialTheme.typography.labelSmall)
             else RotuloAtraso(c.programada, c.prevista, limites, cor)
         }
     }

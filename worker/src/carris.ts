@@ -122,5 +122,7 @@ export async function carrisAoVivo(env: Env, ctx: ExecutionContext): Promise<Res
     // Sem hora no cabeçalho, conta a hora a que o recebemos.
     return { ts: lido.ts || Math.floor(Date.now() / 1000), veiculos: lido.veiculos };
   });
-  return json({ atualizado: feed.ts, veiculos: filtrar(feed.veiculos, Math.floor(Date.now() / 1000)) });
+  // A Carris manda a última paragem servida (apesar de dizer IN_TRANSIT_TO); a app conta a partir da próxima.
+  const veiculos = filtrar(feed.veiculos, Math.floor(Date.now() / 1000)).map((x) => ({ ...x, seq: x.seq + 1 }));
+  return json({ atualizado: feed.ts, veiculos });
 }
