@@ -2,6 +2,13 @@
 
 A versão mais recente aparece primeiro.
 
+## 0.5.9 — Trocar partida e chegada, e a Carris ao vivo
+
+- Nas Rotas há um botão para trocar a partida com a chegada. Se partires da tua posição, a chegada passa a ser o sítio onde estás, com o nome da rua.
+- A partir de 10 de dezembro, vês ao vivo os autocarros e elétricos da Carris no mapa e nas linhas. Quando abres uma paragem ou uma linha, as próximas chegadas dizem a quantas paragens vêm.
+- No mapa passa a ler-se «Lisboa» e «Rio Tejo», em vez de «Lisbon» e «Tagus River».
+- Os ecrãs que pedem a localização explicam melhor quando a app a usa e para onde a envia.
+
 ## 0.5.8 — O primeiro ecrã volta a responder
 
 - Ao abrir a app pela primeira vez, os botões «Permitir localização» e «Agora não» respondem em todos os telemóveis. Em alguns, o toque não chegava aos botões e a app ficava presa nesse ecrã.
