@@ -358,6 +358,7 @@ fun Mapa(
     LaunchedEffect(escuro, estado.mapa) {
         val mapa = estado.mapa ?: return@LaunchedEffect
         mapa.setStyle(Style.Builder().fromUri(if (escuro) ESTILO_ESCURO else ESTILO_CLARO)) { estilo ->
+            nomesLocais(estilo)
             prepararCamadas(contexto, estilo, escuro)
             estado.estilo = estilo
             // Mudar de estilo (claro/escuro) deita fora o ponto da posição: volta a ativá-lo.
@@ -627,6 +628,15 @@ private fun sairDaBussola(mapa: MapLibreMap, duracao: Int) {
     gestosDaBussola(mapa.locationComponent, false)
     val direito = CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(mapa.cameraPosition).bearing(0.0).tilt(0.0).build())
     if (duracao > 0) mapa.easeCamera(direito, duracao) else mapa.moveCamera(direito)
+}
+
+/** Os estilos do OpenFreeMap põem primeiro o nome em inglês ("Lisbon", "Tagus River"): aqui o mapa passa a mostrar o nome local. */
+private fun nomesLocais(estilo: Style) {
+    // `name` e não `name:pt`: em muitas terras portuguesas o `name:pt` é "Freguesia de …".
+    val nome = Expression.switchCase(Expression.has("name:nonlatin"), Expression.get("name:latin"), Expression.get("name"))
+    estilo.layers.filterIsInstance<SymbolLayer>()
+        .filter { "name_en" in it.textField.expression?.toString().orEmpty() }
+        .forEach { it.setProperties(PropertyFactory.textField(nome)) }
 }
 
 private fun prepararCamadas(contexto: Context, estilo: Style, escuro: Boolean) {
