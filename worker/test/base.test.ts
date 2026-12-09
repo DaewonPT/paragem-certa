@@ -300,9 +300,11 @@ describe("política de privacidade, termos e guia do autor", () => {
     expect(pt).toContain("durante uma viagem, também com o ecrã desligado");
     expect(pt).toContain("vão cifrados (HTTPS)");
     expect(pt).toContain("guarda no telemóvel a última posição que leu");
+    expect(pt).toContain("das últimas 50 viagens que começaste, sem os sítios nem as horas");
     expect(en).toContain("during a trip, also with the screen off");
     expect(en).toContain("are encrypted (HTTPS)");
     expect(en).toContain("keeps on your phone the last position it read");
+    expect(en).toContain("of the last 50 trips you started, without the places or the times");
   });
 
   it("privacidadeDizQueOcultarFicaNoTelemovel", async () => {
