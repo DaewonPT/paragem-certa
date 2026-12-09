@@ -194,7 +194,7 @@ fun urlPlano(
 ): String = buildString {
     append("$base/api/v6/plan?fromPlace=${de.lat},${de.lon}&toPlace=${para.lat},${para.lon}")
     append("&time=${hora.truncatedTo(ChronoUnit.SECONDS)}&arriveBy=$chegarAs")
-    append(if (largo) "&numItineraries=12&maxItineraries=24&searchWindow=2400" else "&numItineraries=5&maxItineraries=8")
+    append(if (largo) "&numItineraries=12&maxItineraries=24&searchWindow=2400" else "&numItineraries=12&maxItineraries=16")
     append("&language=pt")
     val aPeSegundos = (if (filtros.menosAPe) minOf(filtros.maxAPeMin, MAX_A_PE_MENOS_A_PE_MIN) else filtros.maxAPeMin) * 60
     append("&maxPreTransitTime=$aPeSegundos&maxPostTransitTime=$aPeSegundos")
@@ -210,7 +210,7 @@ fun urlPlano(
 }
 
 object TransitousParser {
-    /** Itinerários do /api/v6/plan; um itinerário com uma etapa cancelada é descartado. */
+    /** Itinerários do /api/v6/plan; um itinerário com um veículo cancelado é descartado. */
     fun rotas(json: String): List<Itinerario> = plano(json).itinerarios
 
     /** Os itinerários do /api/v6/plan com os cursores das páginas "mais cedo" e "mais tarde". */
@@ -221,7 +221,8 @@ object TransitousParser {
 
     private fun itinerarios(plano: PlanoJson): List<Itinerario> =
         plano.itineraries
-            .filter { it.legs.isNotEmpty() && it.legs.none { l -> l.cancelled } }
+            // Só os veículos: o Transitous marca como cancelado o troço a pé entre estações que não sabe desenhar (comboio e metro no Rossio).
+            .filter { it.legs.isNotEmpty() && it.legs.none { l -> l.cancelled && l.mode != "WALK" } }
             .map { it ->
                 Itinerario(
                     etapas = it.legs.map { l ->

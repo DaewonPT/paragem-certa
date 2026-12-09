@@ -64,6 +64,14 @@ class RotasTest {
         }
     }
 
+    @Test fun soUmVeiculoCanceladoTiraARota() {
+        val json = fixture("transitous-plan.json")
+        // O troço a pé entre estações que o Transitous não sabe desenhar vem como cancelado, e a ligação faz-se na mesma.
+        assertEquals(3, TransitousParser.rotas(json.replaceFirst("\"mode\": \"WALK\"", "\"mode\": \"WALK\", \"cancelled\": true")).size)
+        val semAutocarro = json.replaceFirst(Regex("(?m)^ {5}\"cancelled\": false"), "\"cancelled\": true") // o da etapa, e não o de uma paragem
+        assertEquals(TransitousParser.rotas(json).drop(1), TransitousParser.rotas(semAutocarro))
+    }
+
     @Test fun cursoresDaResposta() {
         val plano = TransitousParser.plano(fixture("transitous-plan.json"))
         assertEquals("EARLIER|1793498820", plano.anterior)
@@ -246,13 +254,13 @@ class RotasTest {
         val url = urlPlano("https://api.transitous.org", de, para, t0, chegarAs = false, Filtros())
         listOf("maxTransfers", "pedestrianProfile", "pedestrianSpeed", "transitModes", "pageCursor", "directModes").forEach { assertFalse("$it em $url", url.contains(it)) }
         // O tempo máximo a pé vai sempre (a omissão da app, 15 min, e a do servidor, 900 s, coincidem, mas é a app que decide).
-        listOf("arriveBy=false", "maxPreTransitTime=900", "maxPostTransitTime=900", "numItineraries=5", "maxItineraries=8", "language=pt")
+        listOf("arriveBy=false", "maxPreTransitTime=900", "maxPostTransitTime=900", "numItineraries=12", "maxItineraries=16", "language=pt")
             .forEach { assertTrue("falta $it em $url", url.contains(it)) }
     }
 
     @Test fun urlComPreferencias() {
         val url = urlPlano("https://api.transitous.org", de, para, t0, chegarAs = false, Filtros(maxAPeMin = 10, ritmo = Ritmo.LENTO))
-        listOf("maxPreTransitTime=600", "maxPostTransitTime=600", "pedestrianSpeed=0.9", "language=pt", "maxItineraries=8")
+        listOf("maxPreTransitTime=600", "maxPostTransitTime=600", "pedestrianSpeed=0.9", "language=pt", "maxItineraries=16")
             .forEach { assertTrue("falta $it em $url", url.contains(it)) }
         val rapido = urlPlano("https://api.transitous.org", de, para, t0, chegarAs = false, Filtros(maxAPeMin = 5, ritmo = Ritmo.RAPIDO))
         assertTrue(rapido, rapido.contains("maxPreTransitTime=300&maxPostTransitTime=300") && rapido.contains("pedestrianSpeed=1.6"))
