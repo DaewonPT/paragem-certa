@@ -320,6 +320,7 @@ describe("política de privacidade, termos e guia do autor", () => {
     const { pt, en } = await politica();
     expect(pt).toContain("As posições ao vivo dos autocarros da Carris passam pelo servidor da Paragem Certa");
     expect(pt).toContain("não guarda nada de quem as pede");
+    expect(pt).toContain("A Cloudflare guarda durante cerca de um mês uma amostra dos pedidos feitos ao servidor, com o endereço IP");
     expect(pt).toContain("A Carris só recebe pedidos do servidor, sem nada sobre ti");
     expect(pt).toContain("o GitHub Actions lê os ficheiros GTFS (horários e linhas) que o Transitous publica");
     expect(pt).toContain("EMEL (dados.emel.pt): a lista das estações GIRA, que o telemóvel lê quando abres o mapa");
@@ -327,6 +328,7 @@ describe("política de privacidade, termos e guia do autor", () => {
     expect(pt).not.toMatch(/\bMetro\b/);
     expect(en).toContain("The live positions of Carris buses go through the Paragem Certa server");
     expect(en).toContain("it stores nothing about who asks for them");
+    expect(en).toContain("Cloudflare keeps a sample of the requests made to the server for about a month, with the IP address");
     expect(en).toContain("Carris only receives requests from the server, with nothing about you");
     expect(en).toContain("GitHub Actions reads the GTFS files (timetables and lines) that Transitous publishes");
     expect(en).toContain("EMEL (dados.emel.pt): the list of GIRA stations, which your phone reads when you open the map");

@@ -62,13 +62,13 @@ class SobreScreenshotTest {
         regra.onNodeWithText("Estações GIRA: EMEL (dados.emel.pt), CC BY-SA 4.0").performScrollTo().assertHasClickAction().performClick()
         regra.onNodeWithText("Linhas dos outros operadores: GTFS processados pelo Transitous").performScrollTo().assertHasClickAction().performClick()
         assertEquals(listOf("https://www.metrolisboa.pt/dados-abertos/", "https://dados.emel.pt", "https://transitous.org/sources/"), abertos)
-        regra.onNodeWithText("Carris (posições ao vivo)").assertDoesNotExist()
+        regra.onNodeWithText("Posições ao vivo: Carris, CC BY 4.0").assertDoesNotExist()
     }
 
     @Test fun sobreSoTemACarrisComAoVivo() {
         var aberto: String? = null
         regra.setContent { TemaParagemCerta(ModoTema.CLARO) { SobreEcra(versao = "0.1.0", aoVoltar = {}, aoAbrir = { aberto = it }, carrisAoVivo = true) } }
-        regra.onNodeWithText("Carris (posições ao vivo)").performScrollTo().assertHasClickAction().performClick()
+        regra.onNodeWithText("Posições ao vivo: Carris, CC BY 4.0").performScrollTo().assertHasClickAction().performClick()
         assertEquals("https://www.carris.pt", aberto)
         regra.onNodeWithText("Metropolitano de Lisboa (CC BY 4.0)").assertExists()
     }

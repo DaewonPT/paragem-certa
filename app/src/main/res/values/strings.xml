@@ -14,7 +14,7 @@
     <string name="sobre_fonte_emel">Estações GIRA: EMEL (dados.emel.pt), CC BY-SA 4.0</string>
     <string name="sobre_fonte_metro">Metropolitano de Lisboa (CC BY 4.0)</string>
     <string name="sobre_fonte_operadores">Linhas dos outros operadores: GTFS processados pelo Transitous</string>
-    <string name="sobre_fonte_carris">Carris (posições ao vivo)</string>
+    <string name="sobre_fonte_carris">Posições ao vivo: Carris, CC BY 4.0</string>
     <string name="sobre_fonte_panoramax">Fotos de rua: Panoramax</string>
     <string name="sobre_contacto">Contacto</string>
 
