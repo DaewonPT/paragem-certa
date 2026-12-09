@@ -27,7 +27,7 @@ fun viagemCarrisDeTransitous(tripId: String): String? =
 
 /**
  * Quantas paragens faltam ao autocarro para a [posicao] da tua paragem na viagem (contada a partir de 1) quando vai na
- * paragem [seq] (o `current_stop_sequence`): 0 = a chegar. Null se já passou (posição antes de seq): sem etiqueta, nunca "a −3 paragens".
+ * paragem [seq], a próxima (na Carris, o servidor já somou 1 ao `current_stop_sequence`): 0 = a chegar. Null se já passou (posição antes de seq): sem etiqueta, nunca "a −3 paragens".
  */
 fun paragensEmFalta(posicao: Int, seq: Int): Int? = (posicao - seq).takeIf { it >= 0 }
 

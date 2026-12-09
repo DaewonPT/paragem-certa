@@ -170,7 +170,7 @@ class ServidorParagemCerta(
 
     /**
      * Leitura pública: as posições da Carris (o servidor guarda-as 30 s e já tirou as velhas); 403 `desligado` com `carrisAoVivo`
-     * desligado. Uma fonte em baixo dá 502 `fonte_falhou`: falha normal, não pausa (a app volta ao horário).
+     * desligado. Uma fonte em baixo dá 502 `fonte_falhou`: falha normal, não pausa (a app fica com a última leitura recente ou volta ao horário).
      */
     suspend fun carrisAoVivo(): Resultado<AoVivoCarris> =
         enviar("GET", "/api/rt/carris", null) { JSON.decodeFromString<AoVivoCarris>(it) }

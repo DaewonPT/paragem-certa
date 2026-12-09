@@ -388,7 +388,8 @@ class Repositorio(
                     delay(Duration.between(relogio(), em.plus(INTERVALO_CARRIS)).toMillis().coerceIn(0, INTERVALO_CARRIS.toMillis()))
                 }
                 is Resultado.Falha -> {
-                    emit(leituraCarris?.takeIf { (em, _) -> Duration.between(em, relogio()) < VALIDADE_CARRIS }?.second)
+                    val agora = relogio()
+                    emit(leituraCarris?.takeIf { (em, _) -> !em.isAfter(agora) && Duration.between(em, agora) < VALIDADE_CARRIS }?.second)
                     delay(pausaDepoisDeFalha(Fonte.CM, tentativa++).toMillis())
                 }
             }
@@ -406,9 +407,9 @@ class Repositorio(
 
     /**
      * "ao vivo, a N paragens" das [chegadas] da paragem da Carris [paragemId], pelo `idViagem` de cada uma: só as que têm um autocarro
-     * ao vivo que ainda não passou nela. N sai da posição da paragem na viagem (o `/api/v6/trip`, lido uma vez por sessão) menos o
-     * `current_stop_sequence` do autocarro; as posições vêm de [leiturasCarris]. Cada chamada (um ecrã) lê no máximo 3 viagens. Outra
-     * paragem, sem servidor, sem o `carrisAoVivo` ou numa falha: nada, e o ecrã fica com o horário.
+     * ao vivo que ainda não passou nela. N sai da posição da paragem na viagem (o `/api/v6/trip`, lido uma vez por sessão) menos a
+     * próxima paragem do autocarro (o `seq` do servidor); as posições vêm de [leiturasCarris]. Cada chamada (um ecrã) lê no máximo 3 viagens. Outra
+     * paragem, sem servidor, sem o `carrisAoVivo` ou numa falha sem leitura recente: nada, e o ecrã fica com o horário.
      */
     fun aoVivoCarris(paragemId: String, chegadas: Flow<List<Chegada>>): Flow<Map<String, AoVivo>> {
         if (!paragemId.startsWith(PARAGEM_CARRIS)) return emptyFlow()
