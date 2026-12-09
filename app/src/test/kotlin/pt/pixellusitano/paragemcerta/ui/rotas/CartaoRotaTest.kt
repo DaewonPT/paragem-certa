@@ -162,14 +162,18 @@ class CartaoRotaTest {
     }
 
     @Test fun oCartaoPassaParaAPartidaSeguinte() {
-        // A das 02:30 já saiu e a lista continua aberta: o cartão mostra (e abre) a das 03:00.
-        val grupo = listOf(rota, naLinha("210", 30), naLinha("210", 60))
+        // A 208 das 02:30 já saiu e a lista continua aberta: o cartão mostra (e abre) a 210 das 03:00, sem nada da 208.
+        val grupo = listOf(naLinha("208", 0), naLinha("210", 30), naLinha("210", 60))
         var aberta: Itinerario? = null
         regra.setContent {
             TemaParagemCerta(ModoTema.CLARO) {
                 RotasConteudo(
                     pedido = PedidoRotas(destino = Lugar("Oriente", 38.7678, -9.0990, TipoLugar.LOCAL)),
-                    estado = EstadoRotas.Prontas(listOf(rota), etiquetas(listOf(rota)), grupos = listOf(grupo)), filtros = Filtros(),
+                    estado = EstadoRotas.Prontas(
+                        grupo.take(1), etiquetas(grupo.take(1)), grupos = listOf(grupo), razao = Razao.Linha("208", 4, Modo.AUTOCARRO),
+                        partidas = mapOf(0 to listOf(partida("2026-11-01T02:44:00Z", null).copy(linhaNome = "208"))),
+                    ),
+                    filtros = Filtros(),
                     alertas = emptySet(), agora = Instant.parse("2026-11-01T02:40:00Z"),
                     aoEscolherOrigem = {}, aoEscolherDestino = {}, aoMudarHora = { _, _ -> }, aoMudarFiltros = {},
                     aoAbrirRota = { aberta = it }, aoTentarOutraVez = {}, aoMaisCedo = {}, aoMaisTarde = {},
@@ -177,6 +181,8 @@ class CartaoRotaTest {
             }
         }
         regra.onNodeWithText("Também às 03:30", useUnmergedTree = true).assertIsDisplayed()
+        regra.onNodeWithText("208", substring = true, useUnmergedTree = true).assertDoesNotExist()
+        regra.onNodeWithText("Melhor para ti", useUnmergedTree = true).assertDoesNotExist()
         regra.onNode(hasContentDescription("Rota de", substring = true)).performClick()
         assertEquals(grupo[1], aberta)
     }

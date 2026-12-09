@@ -325,7 +325,7 @@ fun DetalheRotaConteudo(
                             val escolhida = r.mesmaPartida(it)
                             val hora = r.emVeiculo.first().partida.horaLisboa()
                             FilterChip(
-                                selected = escolhida, onClick = { if (!escolhida) aoEscolherPartida(r) }, border = bordaDoFiltro(escolhida),
+                                selected = escolhida, onClick = { if (r != it) aoEscolherPartida(r) }, border = bordaDoFiltro(escolhida),
                                 label = { Text(if (variasLinhas) "$hora · ${r.linhas()}" else hora) },
                             )
                         }

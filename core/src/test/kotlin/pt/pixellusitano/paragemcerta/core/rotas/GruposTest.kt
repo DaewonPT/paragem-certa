@@ -71,7 +71,7 @@ class GruposTest {
     @Test fun asPartidasQueJaSairamSaemDoCartao() {
         val (a, b, c) = listOf(10, 20, 30).map { rota(aPe(it - 5, it), veiculo("1", "A", "B", it, it + 9)) }
         assertEquals(listOf(b, c), listOf(a, b, c).porPartir(min(15))) // a caminho da paragem, a das 20 ainda conta
-        assertEquals(listOf(a, b, c), listOf(a, b, c).porPartir(min(40)))
+        assertEquals(listOf(c), listOf(a, b, c).porPartir(min(40)))
     }
 
     @Test fun oCartaoDeUmaRotaAchaSeMesmoDepoisDeElaSair() {
@@ -151,6 +151,26 @@ class GruposTest {
         val outra = rota(veiculo("500", "Z", "D", 0, 29))
         assertEquals(comUm to linha("728", 5), melhorParaTi(listOf(porVoltas, comUm, outra), List(5) { feita("728") }, false))
         assertEquals(porVoltas, melhorParaTi(listOf(comUm, porVoltas, outra), List(5) { feita("Vm", "Az", "728") }, false)?.first)
+    }
+
+    @Test fun aViagemDeSempreGanhaAUmaLinhaUsadaNoutrosSitios() {
+        val deSempre = rota(veiculo("728", "B", "S", 0, 20), veiculo("Az", "S", "M", 22, 35))
+        val comVerde = rota(veiculo("751", "B", "A", 2, 12), veiculo("Vd", "A", "M", 14, 33))
+        val feitas = List(6) { feita("728", "Az") } + List(8) { feita("Vd") }
+        assertEquals(deSempre, melhorParaTi(listOf(comVerde, deSempre), feitas, false)?.first)
+    }
+
+    @Test fun nuncaUmaRotaComMuitoMaisTransbordosDoQueOCostume() {
+        val voltas = rota(veiculo("751", "B", "A", 0, 5), veiculo("C", "A", "X", 6, 12), veiculo("Vd", "X", "Y", 13, 20), veiculo("Az", "Y", "M", 22, 32))
+        val simples = rota(veiculo("728", "B", "S", 0, 18), veiculo("Az", "S", "M", 20, 33))
+        assertNull(melhorParaTi(listOf(voltas, simples), List(5) { feita("Vd") }, false))
+    }
+
+    @Test fun oIntercidadesNaoContaParaOLimiteDeTempo() {
+        val ic = rota(veiculo("IC", "OR", "VF", 0, 10, Modo.COMBOIO))
+        val habitual = rota(veiculo("2331", "A", "B", 5, 28))
+        val outra = rota(veiculo("2332", "C", "D", 5, 24))
+        assertEquals(habitual to linha("2331", 5), melhorParaTi(listOf(ic, outra, habitual), List(5) { feita("2331") }, false))
     }
 
     @Test fun oIntercidadesNuncaSeSugereNemSeAprende() {

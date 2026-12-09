@@ -32,9 +32,9 @@ fun agrupar(lista: List<Itinerario>): List<List<Itinerario>> =
 fun List<Itinerario>.principal(chegarAs: Boolean): Itinerario =
     if (chegarAs) maxBy { it.partida } else minWith(compareBy<Itinerario> { it.chegada }.thenByDescending { it.partida })
 
-/** As rotas do cartão a que o primeiro veículo ainda não saiu; todas, se já saíram todos. */
+/** As rotas do cartão a que o primeiro veículo ainda não saiu; só a última, se já saíram todos. */
 fun List<Itinerario>.porPartir(agora: Instant): List<Itinerario> =
-    filter { r -> r.emVeiculo.firstOrNull()?.partida?.isBefore(agora) != true }.ifEmpty { this }
+    filter { r -> r.emVeiculo.firstOrNull()?.partida?.isBefore(agora) != true }.ifEmpty { takeLast(1) }
 
 /** As rotas do cartão de [r], mesmo que ela já tenha saído da lista ou mudado de hora; vazio = não há. */
 fun List<List<Itinerario>>.doCartaoDe(r: Itinerario): List<Itinerario> =

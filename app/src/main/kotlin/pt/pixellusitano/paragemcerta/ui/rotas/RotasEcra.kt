@@ -4,7 +4,10 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.foundation.layout.size
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import pt.pixellusitano.paragemcerta.core.rotas.MIN_VIAGENS
+import pt.pixellusitano.paragemcerta.core.rotas.Razao
 import pt.pixellusitano.paragemcerta.core.rotas.doCartaoDe
+import pt.pixellusitano.paragemcerta.core.rotas.emVeiculo
 import pt.pixellusitano.paragemcerta.core.rotas.etiquetas
 import pt.pixellusitano.paragemcerta.core.rotas.porPartir
 import pt.pixellusitano.paragemcerta.core.rotas.principal
@@ -131,7 +134,7 @@ fun RotasEcra(
     val seguida by vm.seguida.collectAsStateWithLifecycle()
     val preparar by vm.preparar.collectAsStateWithLifecycle()
     val comPosicao by vm.comPosicao.collectAsStateWithLifecycle()
-    val semViagens by remember { preferencias.viagensFeitas.map { it.isEmpty() } }.collectAsStateWithLifecycle(false)
+    val semViagens by remember { preferencias.viagensFeitas.map { it.size < MIN_VIAGENS } }.collectAsStateWithLifecycle(false)
     // Os relatos confirmados das linhas das rotas que estão no ecrã: um pedido por lista de rotas (a cache de 2 min evita repetir),
     // só quando a pessoa pede as rotas; com a comunidade desligada a Comunidade não pede nada e a lista fica vazia.
     val linhas = remember(estado) { linhasDasRotas((estado as? EstadoRotas.Prontas)?.grupos.orEmpty().flatten()) }
@@ -339,6 +342,8 @@ fun RotasConteudo(
                     val nomes = if (rotas == estado.itinerarios) estado.etiquetas else etiquetas(rotas)
                     itemsIndexed(rotas) { i, it ->
                         val todas = grupos[i]
+                        // O que é da linha que já saiu do cartão sai com ela.
+                        val noCartao = todas.flatMap { r -> r.emVeiculo.mapNotNull { e -> e.linhaNome?.lowercase() } }.toSet()
                         // Um aviso ou um relato numa das linhas do cartão é do cartão.
                         val comTodasAsLinhas = it.copy(etapas = todas.flatMap { r -> r.etapas })
                         Box(recuo) {
@@ -346,9 +351,9 @@ fun RotasConteudo(
                                 it, nomes.getOrElse(i) { emptySet() },
                                 comAlerta = comTodasAsLinhas.etapas.any { e -> !e.aPe && e.linhaNome in alertas },
                                 aoAbrir = { aoAbrirRota(it) },
-                                partidas = estado.partidas[i], agora = agora,
+                                partidas = estado.partidas[i]?.filter { p -> p.linhaNome.lowercase() in noCartao }, agora = agora,
                                 relato = relatoDoCartao(comTodasAsLinhas, relatos),
-                                todas = todas, razao = estado.razao.takeIf { i == 0 },
+                                todas = todas, razao = estado.razao.takeIf { z -> i == 0 && (z !is Razao.Linha || z.nome.lowercase() in noCartao) },
                             )
                         }
                     }

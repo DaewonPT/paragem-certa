@@ -24,7 +24,7 @@ sealed interface Razao {
     data object PoucoAPe : Razao
 }
 
-private const val MIN_VIAGENS = 3
+const val MIN_VIAGENS = 3
 private const val MIN_NA_LINHA = 2
 private const val POUCO_A_PE_MIN = 8
 private const val MAIS_A_PE_MIN = 5L
@@ -35,19 +35,23 @@ private class Candidata(val rota: Itinerario, val razao: Razao.Linha, val iguais
 /**
  * A rota da [lista] mais parecida com as [feitas], e porquê; null com menos de 3 viagens, com uma só rota ou sem nada que a distinga.
  * Nunca uma que chegue mais de 10 min depois da primeira (para chegar a uma hora, que saia mais de 10 min antes da última), que faça
- * andar bem mais a pé do que o costume, ou que peça um bilhete à parte. [grupos]: as rotas do cartão de cada uma (ver [agrupar]); a
+ * andar bem mais a pé ou trocar mais vezes do que o costume, ou que peça um bilhete à parte. [grupos]: as rotas do cartão de cada uma (ver [agrupar]); a
  * linha que costumas apanhar conta mesmo quando a que o cartão mostra é outra.
  */
 fun melhorParaTi(
     lista: List<Itinerario>, feitas: List<ViagemFeita>, chegarAs: Boolean, grupos: List<List<Itinerario>> = lista.map { listOf(it) },
 ): Pair<Itinerario, Razao>? {
     if (feitas.size < MIN_VIAGENS || lista.size < 2) return null
-    val limite = if (chegarAs) lista.maxOf { it.partida } - PERDA_MAXIMA else lista.minOf { it.chegada } + PERDA_MAXIMA
-    fun aTempo(r: Itinerario) = (if (chegarAs) r.partida >= limite else r.chegada <= limite) && r.emVeiculo.none { it.linhaNome in COM_BILHETE_PROPRIO }
+    fun semOutroBilhete(r: Itinerario) = r.emVeiculo.none { it.linhaNome in COM_BILHETE_PROPRIO }
+    val contam = lista.filter(::semOutroBilhete).ifEmpty { return null }
+    val limite = if (chegarAs) contam.maxOf { it.partida } - PERDA_MAXIMA else contam.minOf { it.chegada } + PERDA_MAXIMA
+    fun aTempo(r: Itinerario) = semOutroBilhete(r) && if (chegarAs) r.partida >= limite else r.chegada <= limite
     val aPeHabitual = feitas.map { it.aPeMin }.sorted()[feitas.size / 2]
-    val menosAPe = lista.filter(::aTempo).minOfOrNull { it.tempoAPe } ?: return null
-    val aPeAceitavel = maxOf(Duration.ofMinutes(aPeHabitual.toLong()), menosAPe).plusMinutes(MAIS_A_PE_MIN)
-    fun serve(r: Itinerario) = aTempo(r) && r.tempoAPe <= aPeAceitavel
+    val transbordosHabituais = feitas.map { it.transbordos }.sorted()[feitas.size / 2]
+    val noTempo = contam.filter(::aTempo)
+    val aPeAceitavel = maxOf(Duration.ofMinutes(aPeHabitual.toLong()), noTempo.minOf { it.tempoAPe }).plusMinutes(MAIS_A_PE_MIN)
+    val transbordosAceitaveis = maxOf(transbordosHabituais, noTempo.minOf { it.transbordos }) + 1
+    fun serve(r: Itinerario) = aTempo(r) && r.tempoAPe <= aPeAceitavel && r.transbordos <= transbordosAceitaveis
     val boas = lista.filter(::serve)
 
     val vezes = feitas.flatMap { it.linhas.distinct() }.groupingBy { it }.eachCount()
@@ -56,18 +60,18 @@ fun melhorParaTi(
     val pelaLinha = lista.zip(grupos).mapNotNull { (r, g) ->
         val servem = g.filter(::serve)
         servem.flatMap { it.linhasComNome }.filter { (l, _) -> doCartao.any { l !in it } }.maxByOrNull { (l, _) -> vezes[l] ?: 0 }?.let { (l, modo) ->
-            Candidata(r, Razao.Linha(l, vezes[l] ?: 0, modo), iguais = feitas.count { f -> servem.any { it.linhasComNome.map { x -> x.first } == f.linhas } })
+            Candidata(r, Razao.Linha(l, vezes[l] ?: 0, modo), iguais = feitas.count { f -> f.linhas.isNotEmpty() && servem.any { it.linhasComNome.map { x -> x.first } == f.linhas } })
         }
     }
-    // No empate, a viagem igual às já feitas e depois a de menos transbordos.
-    pelaLinha.maxWithOrNull(compareBy({ it.razao.vezes }, { it.iguais }, { -it.rota.transbordos }))
-        ?.takeIf { it.razao.vezes >= MIN_NA_LINHA }?.let { return it.rota to it.razao }
+    // Primeiro a viagem igual às já feitas; depois a linha mais usada e, no empate, a de menos transbordos.
+    pelaLinha.filter { it.razao.vezes >= MIN_NA_LINHA }.maxWithOrNull(compareBy({ it.iguais }, { it.razao.vezes }, { -it.rota.transbordos }))
+        ?.let { return it.rota to it.razao }
 
     val diretas = boas.filter { it.transbordos == 0 && it.emVeiculo.isNotEmpty() }
     if (feitas.count { it.transbordos == 0 } * 3 >= feitas.size * 2 && diretas.isNotEmpty() && lista.any { it.transbordos > 0 }) {
         return diretas.first() to Razao.SemTransbordos
     }
-    val aQueAndaMenos = boas.minBy { it.tempoAPe }
+    val aQueAndaMenos = boas.minByOrNull { it.tempoAPe } ?: return null
     if (aPeHabitual <= POUCO_A_PE_MIN && lista.all { it === aQueAndaMenos || it.tempoAPe >= aQueAndaMenos.tempoAPe.plusMinutes(MAIS_A_PE_MIN) }) {
         return aQueAndaMenos to Razao.PoucoAPe
     }
