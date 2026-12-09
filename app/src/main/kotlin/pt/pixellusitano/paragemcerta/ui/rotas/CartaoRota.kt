@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import pt.pixellusitano.paragemcerta.core.aovivo.chaveMetro
 import pt.pixellusitano.paragemcerta.core.aovivo.nomeLinhaMetro
 import pt.pixellusitano.paragemcerta.core.modelo.Etapa
+import pt.pixellusitano.paragemcerta.core.modelo.Modo
 import pt.pixellusitano.paragemcerta.core.rotas.Razao
 import pt.pixellusitano.paragemcerta.core.rotas.emVeiculo
 import pt.pixellusitano.paragemcerta.ui.comum.SeloModo
@@ -130,7 +131,7 @@ internal fun descricaoRota(
     partidas: List<Chegada>? = null, agora: Instant = Instant.now(), relatoTexto: String? = null,
     todas: List<Itinerario> = listOf(it), destaque: String? = null, tambem: String? = null,
 ): String {
-    val linhas = linhasPorEtapa(todas)
+    val linhas = linhasPorEtapa(listOf(it) + todas)
     var veiculo = 0
     val etapas = it.etapas.joinToString(", ") { e ->
         if (e.aPe) "a pé ${minutosDe(Duration.between(e.partida, e.chegada))} min"
@@ -148,7 +149,8 @@ internal fun descricaoRota(
         etapas,
         "${minutosDe(it.tempoAPe)} min a pé, $transbordos",
         primeira?.let { e ->
-            "Sai de ${e.de.nome} às ${e.partida.horaLisboa()}, ${situacaoAtraso(e.partidaProgramada, e.partida.takeIf { e.aoVivo }, limites)}"
+            val naLinha = e.linhaNome?.takeIf { linhas.first().size > 1 }?.let { n -> " na $n" }.orEmpty()
+            "Sai de ${e.de.nome} às ${e.partida.horaLisboa()}$naLinha, ${situacaoAtraso(e.partidaProgramada, e.partida.takeIf { e.aoVivo }, limites)}"
         },
         partidas?.takeIf { p -> p.isNotEmpty() }?.let { p -> "Próximas partidas: ${frasePartidas(p, agora, linhas.first().size > 1)}" } ?: tambem,
         etiquetas.takeIf { e -> e.isNotEmpty() }?.let { e -> "Etiquetas: ${e.joinToString(", ")}" },
@@ -167,19 +169,16 @@ private fun AvisoDaLinha(texto: String) {
     }
 }
 
-/** "na 1103", "na linha Azul", "na Linha de Sintra": como se diz a linha numa frase. */
-private fun linhaPorExtenso(nome: String): String {
-    val metro = chaveMetro(nome)?.let(::nomeLinhaMetro)
-    return when {
-        metro != null -> "linha $metro"
-        nome.startsWith("Linha ") -> nome
-        else -> "linha $nome"
-    }
+/** "na linha 1103", "na linha Azul", "na Linha de Sintra", "neste barco" (os nomes deles são códigos, como "CA"). */
+private fun naLinha(l: Razao.Linha): String = when {
+    l.modo == Modo.BARCO -> "neste barco"
+    l.nome.startsWith("Linha ") -> "na ${l.nome}"
+    else -> "na linha ${chaveMetro(l.nome).takeIf { l.modo == Modo.METRO }?.let(::nomeLinhaMetro) ?: l.nome}"
 }
 
 @Composable
 private fun textoRazao(r: Razao): String = when (r) {
-    is Razao.Linha -> stringResource(R.string.rotas_razao_linha, r.vezes, linhaPorExtenso(r.nome))
+    is Razao.Linha -> stringResource(R.string.rotas_razao_linha, r.vezes, naLinha(r))
     Razao.SemTransbordos -> stringResource(R.string.rotas_razao_sem_transbordos)
     Razao.PoucoAPe -> stringResource(R.string.rotas_razao_pouco_a_pe)
 }
@@ -223,10 +222,12 @@ fun CartaoRota(
     razao: Razao? = null,
 ) {
     val cores = MaterialTheme.colorScheme
-    val linhas = linhasPorEtapa(todas)
+    val linhas = linhasPorEtapa(listOf(it) + todas) // a da rota mostrada primeiro: a duração e as horas do topo são dela
     // Com várias linhas, cada hora diz a sua; nomes compridos ("Linha da Azambuja") não cabem e já estão nos selos.
     val variasLinhas = linhas.firstOrNull().orEmpty().let { l -> l.size > 1 && l.all { e -> (e.linhaNome?.length ?: 0) in 1..5 } }
-    val outras = (todas - it).mapNotNull { r -> r.emVeiculo.firstOrNull() }.take(3)
+    // As 3 mais perto da que o cartão mostra: para chegar a uma hora ela é a última, e as primeiras são as que menos servem.
+    val outras = (todas - it).sortedBy { r -> Duration.between(r.partida, it.partida).abs() }.take(3).sortedBy { r -> r.partida }
+        .mapNotNull { r -> r.emVeiculo.firstOrNull() }
     val tambem = if (outras.isEmpty()) null else stringResource(
         R.string.rotas_tambem_as, outras.joinToString(", ") { e -> e.partida.horaLisboa() + if (variasLinhas) " (${e.linhaNome})" else "" },
     )
@@ -300,7 +301,7 @@ fun CartaoRota(
                         if (variasLinhas) append(" (${proximas[i].linhaNome})")
                     }
                 }
-                Text(tempos, color = cores.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(tempos, color = cores.onSurface)
             } else primeira?.let { e ->
                 val prevista = e.partida.takeIf { e.aoVivo }
                 val cor = CoresAtraso.cor(estado(e.partidaProgramada, prevista, limites), LocalEscuro.current)
@@ -310,7 +311,7 @@ fun CartaoRota(
                         color = cores.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                     Column(horizontalAlignment = Alignment.End) {
-                        Text(e.partida.horaLisboa(), color = cor, fontWeight = FontWeight.ExtraBold)
+                        Text(e.partida.horaLisboa() + if (variasLinhas) " (${e.linhaNome})" else "", color = cor, fontWeight = FontWeight.ExtraBold)
                         RotuloAtraso(e.partidaProgramada, prevista, limites, cor)
                     }
                 }

@@ -185,7 +185,7 @@
     <string name="modo_eletrico">Elétrico</string>
     <string name="modo_barco">Barco</string>
     <string name="rotas_melhor_para_ti">Melhor para ti</string>
-    <string name="rotas_razao_linha">Já fizeste %1$d viagens na %2$s</string>
+    <string name="rotas_razao_linha">Já começaste %1$d viagens %2$s</string>
     <string name="rotas_razao_sem_transbordos">Costumas ir sem transbordos</string>
     <string name="rotas_razao_pouco_a_pe">Costumas andar pouco a pé</string>
     <string name="rotas_tambem_as">Também às %1$s</string>

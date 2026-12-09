@@ -330,7 +330,7 @@ class RotasViewModel(
         val chegarAs = _pedido.value.tipoHora == TipoHora.CHEGAR
         val grupos = agrupar(plano.itinerarios).associateBy { it.principal(chegarAs) }
         val ordenados = ordenar(grupos.keys.toList(), _filtros.value.ordem)
-        val melhor = melhorParaTi(ordenados, viagensFeitas(), chegarAs)
+        val melhor = melhorParaTi(ordenados, viagensFeitas(), chegarAs, ordenados.map(grupos::getValue))
         val lista = if (melhor == null) ordenados else listOf(melhor.first) + (ordenados - melhor.first)
         return EstadoRotas.Prontas(
             lista, etiquetas(lista), plano.anterior, plano.seguinte, grupos = lista.map { grupos.getValue(it) }, razao = melhor?.second,

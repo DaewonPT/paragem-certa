@@ -121,9 +121,9 @@ class CartaoRotaTest {
         partida = rota.partida.plusSeconds(min * 60), chegada = rota.chegada.plusSeconds(min * 60),
     )
 
-    private fun cartaoDe(todas: List<Itinerario>, partidas: List<Chegada>? = null, razao: Razao? = null) = regra.setContent {
+    private fun cartaoDe(todas: List<Itinerario>, partidas: List<Chegada>? = null, razao: Razao? = null, mostrada: Itinerario = todas.first()) = regra.setContent {
         TemaParagemCerta(ModoTema.CLARO) {
-            CartaoRota(todas.first(), emptySet(), comAlerta = false, aoAbrir = {}, partidas = partidas, agora = agora, todas = todas, razao = razao)
+            CartaoRota(mostrada, emptySet(), comAlerta = false, aoAbrir = {}, partidas = partidas, agora = agora, todas = todas, razao = razao)
         }
     }
 
@@ -145,11 +145,47 @@ class CartaoRotaTest {
         assertTrue(descricao(), "Também às 03:00, 03:30" in descricao())
     }
 
+    @Test fun paraChegarAUmaHoraALinhaMostradaEAsHorasMaisPertoNaoSeEscondem() {
+        // A mostrada é a última das cinco, de quatro linhas: o selo dela vem primeiro e as horas são as três logo antes.
+        val todas = listOf(naLinha("201", 0), naLinha("202", 10), naLinha("203", 20), naLinha("201", 30), naLinha("204", 40))
+        cartaoDe(todas, mostrada = todas.last())
+        regra.onNodeWithText("204", useUnmergedTree = true).assertIsDisplayed()
+        regra.onNodeWithText("+1", useUnmergedTree = true).assertIsDisplayed()
+        regra.onNodeWithText("03:10 (204)", useUnmergedTree = true).assertIsDisplayed()
+        regra.onNodeWithText("Também às 02:40 (202), 02:50 (203), 03:00 (201)", useUnmergedTree = true).assertIsDisplayed()
+        assertTrue(descricao(), "às 03:10 na 204" in descricao())
+    }
+
+    @Test fun oBarcoDizSePeloNome() {
+        cartaoDe(listOf(rota), razao = Razao.Linha("CA", 5, Modo.BARCO))
+        regra.onNodeWithText("Já começaste 5 viagens neste barco", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test fun oCartaoPassaParaAPartidaSeguinte() {
+        // A das 02:30 já saiu e a lista continua aberta: o cartão mostra (e abre) a das 03:00.
+        val grupo = listOf(rota, naLinha("210", 30), naLinha("210", 60))
+        var aberta: Itinerario? = null
+        regra.setContent {
+            TemaParagemCerta(ModoTema.CLARO) {
+                RotasConteudo(
+                    pedido = PedidoRotas(destino = Lugar("Oriente", 38.7678, -9.0990, TipoLugar.LOCAL)),
+                    estado = EstadoRotas.Prontas(listOf(rota), etiquetas(listOf(rota)), grupos = listOf(grupo)), filtros = Filtros(),
+                    alertas = emptySet(), agora = Instant.parse("2026-11-01T02:40:00Z"),
+                    aoEscolherOrigem = {}, aoEscolherDestino = {}, aoMudarHora = { _, _ -> }, aoMudarFiltros = {},
+                    aoAbrirRota = { aberta = it }, aoTentarOutraVez = {}, aoMaisCedo = {}, aoMaisTarde = {},
+                )
+            }
+        }
+        regra.onNodeWithText("Também às 03:30", useUnmergedTree = true).assertIsDisplayed()
+        regra.onNode(hasContentDescription("Rota de", substring = true)).performClick()
+        assertEquals(grupo[1], aberta)
+    }
+
     @Test fun melhorParaTiMostraARazao() {
-        cartaoDe(listOf(rota), razao = Razao.Linha("210", 4))
+        cartaoDe(listOf(rota), razao = Razao.Linha("210", 4, Modo.AUTOCARRO))
         regra.onNodeWithText("Melhor para ti", useUnmergedTree = true).assertIsDisplayed()
-        regra.onNodeWithText("Já fizeste 4 viagens na linha 210", useUnmergedTree = true).assertIsDisplayed()
-        assertTrue(descricao(), descricao().startsWith("Melhor para ti: Já fizeste 4 viagens na linha 210. Rota de"))
+        regra.onNodeWithText("Já começaste 4 viagens na linha 210", useUnmergedTree = true).assertIsDisplayed()
+        assertTrue(descricao(), descricao().startsWith("Melhor para ti: Já começaste 4 viagens na linha 210. Rota de"))
     }
 
     private val umaRota = listOf(rota)

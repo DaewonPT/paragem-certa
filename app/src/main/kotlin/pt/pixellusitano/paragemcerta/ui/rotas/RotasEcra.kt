@@ -3,6 +3,11 @@ package pt.pixellusitano.paragemcerta.ui.rotas
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.foundation.layout.size
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import pt.pixellusitano.paragemcerta.core.rotas.doCartaoDe
+import pt.pixellusitano.paragemcerta.core.rotas.etiquetas
+import pt.pixellusitano.paragemcerta.core.rotas.porPartir
+import pt.pixellusitano.paragemcerta.core.rotas.principal
 import pt.pixellusitano.paragemcerta.ui.tema.iconeModo
 import androidx.compose.material3.Icon
 import androidx.activity.compose.BackHandler
@@ -126,6 +131,7 @@ fun RotasEcra(
     val seguida by vm.seguida.collectAsStateWithLifecycle()
     val preparar by vm.preparar.collectAsStateWithLifecycle()
     val comPosicao by vm.comPosicao.collectAsStateWithLifecycle()
+    val semViagens by remember { preferencias.viagensFeitas.map { it.isEmpty() } }.collectAsStateWithLifecycle(false)
     // Os relatos confirmados das linhas das rotas que estão no ecrã: um pedido por lista de rotas (a cache de 2 min evita repetir),
     // só quando a pessoa pede as rotas; com a comunidade desligada a Comunidade não pede nada e a lista fica vazia.
     val linhas = remember(estado) { linhasDasRotas((estado as? EstadoRotas.Prontas)?.grupos.orEmpty().flatten()) }
@@ -173,11 +179,13 @@ fun RotasEcra(
             preparar = preparar,
             aoPreparar = vm::preparar,
             comunidadeLigada = comunidadeLigada,
-            partidas = (estado as? EstadoRotas.Prontas)?.grupos?.firstOrNull { rota in it }.orEmpty(),
+            partidas = (estado as? EstadoRotas.Prontas)?.grupos.orEmpty().doCartaoDe(rota).porPartir(agora),
             aoEscolherPartida = vm::abrir,
         )
         null -> RotasConteudo(
-            pedido = pedido, estado = estado, filtros = filtros, alertas = alertas, agora = agora,
+            // Apagados os dados deste telemóvel, a razão da lista que ainda está no ecrã também sai.
+            pedido = pedido, estado = estado.let { s -> if (semViagens && s is EstadoRotas.Prontas) s.copy(razao = null) else s },
+            filtros = filtros, alertas = alertas, agora = agora,
             aoEscolherOrigem = { escolher = Campo.ORIGEM }, aoEscolherDestino = { escolher = Campo.DESTINO },
             aoMudarHora = vm::definirHora, aoMudarFiltros = vm::mudarFiltros,
             aoAbrirRota = vm::abrir, aoTentarOutraVez = vm::tentarOutraVez,
@@ -325,13 +333,17 @@ fun RotasConteudo(
                             if (estado.erroPagina) Aviso(stringResource(R.string.rotas_erro_pagina), Modifier)
                         }
                     }
-                    itemsIndexed(estado.itinerarios) { i, it ->
-                        val todas = estado.grupos[i]
+                    // A lista pode ficar aberta: cada cartão passa para a partida seguinte quando a sua já saiu.
+                    val grupos = estado.grupos.map { g -> g.porPartir(agora) }
+                    val rotas = estado.itinerarios.mapIndexed { i, r -> if (r in grupos[i]) r else grupos[i].principal(pedido.tipoHora == TipoHora.CHEGAR) }
+                    val nomes = if (rotas == estado.itinerarios) estado.etiquetas else etiquetas(rotas)
+                    itemsIndexed(rotas) { i, it ->
+                        val todas = grupos[i]
                         // Um aviso ou um relato numa das linhas do cartão é do cartão.
                         val comTodasAsLinhas = it.copy(etapas = todas.flatMap { r -> r.etapas })
                         Box(recuo) {
                             CartaoRota(
-                                it, estado.etiquetas.getOrElse(i) { emptySet() },
+                                it, nomes.getOrElse(i) { emptySet() },
                                 comAlerta = comTodasAsLinhas.etapas.any { e -> !e.aPe && e.linhaNome in alertas },
                                 aoAbrir = { aoAbrirRota(it) },
                                 partidas = estado.partidas[i], agora = agora,

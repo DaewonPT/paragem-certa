@@ -372,6 +372,12 @@ class RepositorioTest {
         assertEquals(null to null, plano.anterior to plano.seguinte) // os cursores são de outro pedido
     }
 
+    @Test fun semRotasNenhumasNaoPedeOutraVez() = runTest {
+        val http = HttpPorUrl("plan" to listOf({ Resposta(200, """{"itineraries":[],"direct":[]}""") }))
+        assertTrue((repo(http).planearComTempoReal(daqui, oriente, as0220, Filtros(), tres) as Resultado.Ok).valor.itinerarios.isEmpty())
+        assertEquals(1, http.pedidos.size)
+    }
+
     @Test fun partidasPassadasSaemSempre() = runTest {
         val http = HttpPorUrl("plan" to listOf({ Resposta(200, comEmbarqueCm) }), "arrivals" to listOf({ Resposta(503, "") }))
         val r = repo(http).corrigidas(Instant.parse("2026-11-01T02:28:30Z"))

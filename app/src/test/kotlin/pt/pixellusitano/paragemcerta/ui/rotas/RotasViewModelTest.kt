@@ -195,7 +195,7 @@ class RotasViewModelTest {
         advanceUntilIdle()
         val prontas = vm.estado.value as EstadoRotas.Prontas
         assertEquals("208", prontas.itinerarios.first().etapas.first { !it.aPe }.linhaNome)
-        assertEquals(Razao.Linha("208", 3), prontas.razao)
+        assertEquals(Razao.Linha("208", 3, Modo.AUTOCARRO), prontas.razao)
         assertEquals(prontas.itinerarios, prontas.grupos.map { it.single() })
         assertEquals(etiquetas(prontas.itinerarios), prontas.etiquetas)
     }

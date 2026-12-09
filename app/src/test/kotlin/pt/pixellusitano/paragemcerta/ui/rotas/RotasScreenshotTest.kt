@@ -84,7 +84,7 @@ class RotasScreenshotTest {
         val na208 = r.copy(etapas = r.etapas.map { e -> e.copy(linhaNome = e.linhaNome?.let { "208" }) })
         val lista = listOf(rotas[0], rotas[1])
         EstadoRotas.Prontas(
-            lista, etiquetas(lista), grupos = listOf(listOf(rotas[0], na208), listOf(rotas[1], r)), razao = Razao.Linha("210", 4),
+            lista, etiquetas(lista), grupos = listOf(listOf(rotas[0], na208), listOf(rotas[1], r)), razao = Razao.Linha("210", 4, Modo.AUTOCARRO),
             partidas = mapOf(0 to comPartidas.partidas.getValue(0).mapIndexed { i, c -> if (i == 1) c.copy(linhaNome = "208") else c }),
         )
     }

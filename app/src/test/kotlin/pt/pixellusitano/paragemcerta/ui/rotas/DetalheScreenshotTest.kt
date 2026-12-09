@@ -18,7 +18,10 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -88,6 +91,14 @@ class DetalheScreenshotTest {
         regra.onNodeWithText("02:30 · 210").assertIsSelected().performClick() // a que já está aberta não faz nada
         regra.onNodeWithText("03:30 · 208").performClick()
         assertEquals(listOf(maisTarde), escolhidas)
+    }
+
+    @Test fun aPartidaEscolhidaEstaAVistaMesmoSendoAUltima() {
+        val partidas = (0L..6L).map { i ->
+            rota.copy(etapas = rota.etapas.map { e -> e.copy(partida = e.partida.plusSeconds(i * 600), partidaProgramada = e.partidaProgramada.plusSeconds(i * 600)) })
+        }
+        regra.setContent { TemaParagemCerta(ModoTema.CLARO) { Detalhe(itinerario = partidas.last(), partidas = partidas) } }
+        regra.onNode(hasText("03:30") and isSelected()).assertIsDisplayed() // a hora também está no percurso
     }
 
     @Test fun comUmaSoPartidaNaoHaEscolha() {

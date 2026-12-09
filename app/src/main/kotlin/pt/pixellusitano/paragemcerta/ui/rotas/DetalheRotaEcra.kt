@@ -1,11 +1,13 @@
 package pt.pixellusitano.paragemcerta.ui.rotas
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import pt.pixellusitano.paragemcerta.core.rotas.emVeiculo
+import pt.pixellusitano.paragemcerta.core.rotas.mesmaPartida
 import pt.pixellusitano.paragemcerta.ui.comum.bordaDoFiltro
 import pt.pixellusitano.paragemcerta.ui.tema.Icones
 import androidx.compose.material3.Icon
@@ -131,7 +133,7 @@ fun Itinerario.comNomes(de: String, para: String): Itinerario = copy(
 /**
  * [seguida]: a etapa cujo autocarro se mostra no mapa, só uma de cada vez (null = nenhuma); [aoSeguir] escolhe outra.
  * [comunidadeLigada]: o interruptor `comunidade` da config, para a viagem saber se pode pedir os relatos ao servidor.
- * [partidas]: as rotas do mesmo cartão, com esta; tocar noutra ([aoEscolherPartida]) troca a rota aberta.
+ * [partidas]: as rotas do mesmo cartão ainda por partir; tocar noutra ([aoEscolherPartida]) troca a rota aberta.
  */
 @Composable
 fun DetalheRotaEcra(
@@ -312,13 +314,15 @@ fun DetalheRotaConteudo(
                     )
                 }
             }
-            if (partidas.size > 1) item {
+            if (partidas.any { r -> !r.mesmaPartida(it) }) item {
                 val variasLinhas = partidas.distinctBy { r -> r.linhas() }.size > 1
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(stringResource(R.string.detalhe_outras_partidas), color = cores.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        partidas.forEach { r ->
-                            val escolhida = r == it
+                    // Abre na partida escolhida: para chegar a uma hora é a última, e ficava fora do ecrã.
+                    val fila = rememberLazyListState(partidas.indexOfFirst { r -> r.mesmaPartida(it) }.coerceAtLeast(0))
+                    LazyRow(state = fila, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(partidas) { r ->
+                            val escolhida = r.mesmaPartida(it)
                             val hora = r.emVeiculo.first().partida.horaLisboa()
                             FilterChip(
                                 selected = escolhida, onClick = { if (!escolhida) aoEscolherPartida(r) }, border = bordaDoFiltro(escolhida),
