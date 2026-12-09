@@ -89,12 +89,13 @@ fun DefinicoesEcra(preferencias: Preferencias, conta: Conta, aoVoltar: () -> Uni
         aoVoltar = aoVoltar,
         modifier = Modifier.fillMaxSize(),
         aoApagarDados = {
-            // A Conta não tem as Preferencias: os relatos e fotos escondidos e as perturbações vistas também são dados deste telemóvel.
+            // A Conta não tem as Preferencias: os relatos escondidos, as perturbações vistas e as viagens feitas também são dados deste telemóvel.
             // Sair ou rodar o ecrã a meio não pode deixar metade por apagar (a sincronização antes de sair pode levar 30 s).
             escopo.launch {
                 withContext(NonCancellable) {
                     preferencias.esquecerOcultos()
                     preferencias.esquecerVistas()
+                    preferencias.esquecerViagens()
                     conta.apagarDadosDoTelemovel()
                     Toast.makeText(contexto.applicationContext, apagados, Toast.LENGTH_SHORT).show()
                 }

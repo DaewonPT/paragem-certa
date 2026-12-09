@@ -22,6 +22,7 @@ import pt.pixellusitano.paragemcerta.core.modelo.Filtros
 import pt.pixellusitano.paragemcerta.core.modelo.Modo
 import pt.pixellusitano.paragemcerta.core.modelo.Ordem
 import pt.pixellusitano.paragemcerta.core.modelo.Ritmo
+import pt.pixellusitano.paragemcerta.core.rotas.ViagemFeita
 import pt.pixellusitano.paragemcerta.ui.tema.ModoTema
 
 /** DataStore em memória: o teste é sobre as regras das preferências, não sobre o ficheiro
@@ -201,6 +202,16 @@ class PreferenciasTest {
         assertTrue(p.ocultos.first().isEmpty())
         p.ocultar("relato:r1") // e a seguinte escrita recomeça limpa
         assertEquals(setOf("relato:r1"), p.ocultos.first())
+    }
+
+    @Test fun viagensFeitasGuardamAsUltimas50EApagamSe() = runTest {
+        val p = prefs()
+        assertTrue(p.viagensFeitas.first().isEmpty())
+        (1..52).forEach { p.registarViagem(ViagemFeita(listOf("$it"), 0, 5)) }
+        assertEquals((3..52).map { "$it" }, p.viagensFeitas.first().map { it.linhas.single() })
+        p.esquecerViagens()
+        assertTrue(p.viagensFeitas.first().isEmpty())
+        assertTrue(prefs(preferencesOf(stringPreferencesKey("viagens_feitas") to "[{")).viagensFeitas.first().isEmpty())
     }
 
     @Test fun esquecerOcultosApagaTudo() = runTest {

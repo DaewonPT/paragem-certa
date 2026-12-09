@@ -23,8 +23,14 @@ import pt.pixellusitano.paragemcerta.core.modelo.PlanoRotas
 import pt.pixellusitano.paragemcerta.core.modelo.TipoLugar
 import pt.pixellusitano.paragemcerta.core.rede.Resultado
 import pt.pixellusitano.paragemcerta.core.regras.distanciaMetros
+import pt.pixellusitano.paragemcerta.core.rotas.Razao
+import pt.pixellusitano.paragemcerta.core.rotas.ViagemFeita
+import pt.pixellusitano.paragemcerta.core.rotas.agrupar
+import pt.pixellusitano.paragemcerta.core.rotas.emVeiculo
 import pt.pixellusitano.paragemcerta.core.rotas.etiquetas
+import pt.pixellusitano.paragemcerta.core.rotas.melhorParaTi
 import pt.pixellusitano.paragemcerta.core.rotas.ordenar
+import pt.pixellusitano.paragemcerta.core.rotas.principal
 import pt.pixellusitano.paragemcerta.ui.comum.LISBOA_FUSO
 import pt.pixellusitano.paragemcerta.ui.inicio.InicioViewModel
 import java.time.Duration
@@ -39,6 +45,7 @@ sealed interface EstadoRotas {
     /**
      * anterior e seguinte: os cursores de "mais cedo" e "mais tarde" (null = não há). partidas: as próximas partidas da primeira
      * etapa em veículo, pelo índice do itinerário (só para "partir agora", na primeira página, e só as que a fonte deu).
+     * grupos: as rotas de cada cartão (ver agrupar), com a própria; razao: porque é que a primeira é a "melhor para ti" (null = não há).
      */
     data class Prontas(
         val itinerarios: List<Itinerario>,
@@ -48,6 +55,8 @@ sealed interface EstadoRotas {
         val partidas: Map<Int, List<Chegada>> = emptyMap(),
         val aCarregarPagina: Boolean = false,
         val erroPagina: Boolean = false,
+        val grupos: List<List<Itinerario>> = itinerarios.map { listOf(it) },
+        val razao: Razao? = null,
     ) : EstadoRotas
     data class Vazias(val motivo: Motivo) : EstadoRotas
     data class Erro(val semLigacao: Boolean) : EstadoRotas
@@ -106,6 +115,8 @@ class RotasViewModel(
     private val planearAgora: (suspend (Lugar, Lugar, Instant, Filtros, String?) -> Resultado<PlanoRotas>)? = null,
     /** A morada nestas coordenadas, para o nome da chegada fixada pelo [trocar]; null = sem morada ou sem rede. */
     private val nomearLugar: suspend (Double, Double) -> Lugar? = { _, _ -> null },
+    /** As viagens começadas neste telemóvel, para o "melhor para ti". */
+    private val viagensFeitas: suspend () -> List<ViagemFeita> = { emptyList() },
 ) : ViewModel() {
     private val _pedido = MutableStateFlow(PedidoRotas(origem, destino))
     val pedido: StateFlow<PedidoRotas> = _pedido.asStateFlow()
@@ -314,22 +325,29 @@ class RotasViewModel(
         }
     }
 
-    /** Os itinerários pela ordem das preferências e as etiquetas calculadas sobre a lista já ordenada. */
-    private fun prontas(plano: PlanoRotas): EstadoRotas.Prontas {
-        val lista = ordenar(plano.itinerarios, _filtros.value.ordem)
-        return EstadoRotas.Prontas(lista, etiquetas(lista), plano.anterior, plano.seguinte)
+    /** Um itinerário por cartão, pela ordem das preferências e com o "melhor para ti" à frente; as etiquetas calculam-se sobre a lista mostrada. */
+    private suspend fun prontas(plano: PlanoRotas): EstadoRotas.Prontas {
+        val chegarAs = _pedido.value.tipoHora == TipoHora.CHEGAR
+        val grupos = agrupar(plano.itinerarios).associateBy { it.principal(chegarAs) }
+        val ordenados = ordenar(grupos.keys.toList(), _filtros.value.ordem)
+        val melhor = melhorParaTi(ordenados, viagensFeitas(), chegarAs)
+        val lista = if (melhor == null) ordenados else listOf(melhor.first) + (ordenados - melhor.first)
+        return EstadoRotas.Prontas(
+            lista, etiquetas(lista), plano.anterior, plano.seguinte, grupos = lista.map { grupos.getValue(it) }, razao = melhor?.second,
+        )
     }
 
     /**
-     * As próximas partidas da primeira etapa em veículo de cada rota, uma rota de cada vez (a lista já está no ecrã e cada
-     * cartão ganha as suas quando chegam). Etapas iguais perguntam-se uma vez; as que a fonte não dá ficam sem partidas.
+     * As próximas partidas da primeira etapa em veículo de cada cartão (de todas as linhas dele), um de cada vez: a lista já está
+     * no ecrã e cada cartão ganha as suas quando chegam. Etapas iguais perguntam-se uma vez; as que a fonte não dá ficam sem partidas.
      */
-    private suspend fun carregarPartidas(itinerarios: List<Itinerario>) {
-        val dadas = mutableMapOf<Etapa, List<Chegada>?>()
-        itinerarios.forEachIndexed { i, rota ->
-            val etapa = rota.etapas.firstOrNull { e -> !e.aPe } ?: return@forEachIndexed
-            val partidas = if (etapa in dadas) dadas[etapa] else proximasPartidas(etapa).also { dadas[etapa] = it }
-            if (partidas.isNullOrEmpty()) return@forEachIndexed
+    private suspend fun carregarPartidas(grupos: List<List<Itinerario>>) {
+        val dadas = mutableMapOf<Etapa, List<Chegada>>()
+        grupos.forEachIndexed { i, rotas ->
+            val etapas = rotas.mapNotNull { it.emVeiculo.firstOrNull() }.distinctBy { it.linhaNome to it.destino }
+            val partidas = etapas.flatMap { e -> dadas.getOrPut(e) { proximasPartidas(e).orEmpty() } }
+                .distinct().sortedBy { it.prevista ?: it.programada }.take(PARTIDAS_NO_CARTAO)
+            if (partidas.isEmpty()) return@forEachIndexed
             _estado.update { s -> if (s is EstadoRotas.Prontas) s.copy(partidas = s.partidas + (i to partidas)) else s }
         }
     }
@@ -374,7 +392,7 @@ class RotasViewModel(
                                 val prontas = prontas(r.valor)
                                 _estado.value = prontas
                                 // Para sair mais tarde ou chegar a uma hora, as partidas de agora não dizem nada.
-                                if (p.tipoHora == TipoHora.AGORA) carregarPartidas(prontas.itinerarios)
+                                if (p.tipoHora == TipoHora.AGORA) carregarPartidas(prontas.grupos)
                             }
                         is Resultado.Falha -> _estado.value = EstadoRotas.Erro(semLigacao = r.codigo == null)
                     }
@@ -387,6 +405,7 @@ class RotasViewModel(
         const val PERTO_METROS = 100.0
         const val ESPERA_FILTROS_MS = 700L
         const val PRAZO_CORRECAO_S = 60L
+        const val PARTIDAS_NO_CARTAO = 3
         val VALIDADE_LISTA: Duration = Duration.ofMinutes(10)
     }
 }

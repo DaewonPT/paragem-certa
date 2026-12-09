@@ -31,6 +31,8 @@ import pt.pixellusitano.paragemcerta.core.modelo.Ordem
 import pt.pixellusitano.paragemcerta.core.modelo.PlanoRotas
 import pt.pixellusitano.paragemcerta.core.modelo.TipoLugar
 import pt.pixellusitano.paragemcerta.core.rede.Resultado
+import pt.pixellusitano.paragemcerta.core.rotas.Razao
+import pt.pixellusitano.paragemcerta.core.rotas.ViagemFeita
 import pt.pixellusitano.paragemcerta.core.rotas.etiquetas
 import pt.pixellusitano.paragemcerta.core.rotas.ordenar
 import pt.pixellusitano.paragemcerta.dados.fixture
@@ -80,7 +82,10 @@ class RotasViewModelTest {
             planearAgora(cursor)
         },
         nomearLugar = { lat, lon -> morada?.let { Lugar(it, lat, lon, TipoLugar.MORADA) } },
+        viagensFeitas = { viagens },
     )
+
+    private var viagens = emptyList<ViagemFeita>()
 
     private var morada: String? = "Rua do Cais 1"
 
@@ -154,10 +159,60 @@ class RotasViewModelTest {
         vm.definirDestino(oriente)
         advanceUntilIdle()
         // Por omissão, a mais rápida primeiro (a segunda rota da fixture é a mais demorada); as etiquetas seguem a lista mostrada.
-        val rotas = ordenar(dadas.itinerarios, Ordem.MAIS_RAPIDA)
-        assertEquals(EstadoRotas.Prontas(rotas, etiquetas(rotas), "EARLIER|1793498820", "LATER|1793503740"), vm.estado.value)
-        assertEquals(3, rotas.size)
+        // A primeira e a terceira são a 210 entre as mesmas paragens, a horas diferentes: um só cartão, com a que chega primeiro.
+        val (das0228, outra, das0328) = dadas.itinerarios
+        val rotas = listOf(das0228, outra)
+        assertEquals(
+            EstadoRotas.Prontas(
+                rotas, etiquetas(rotas), "EARLIER|1793498820", "LATER|1793503740", grupos = listOf(listOf(das0228, das0328), listOf(outra)),
+            ),
+            vm.estado.value,
+        )
         assertEquals(1, pedidos.size)
+    }
+
+    @Test fun aChegarAUmaHoraOCartaoMostraAUltimaQueDa() = runTest(despachante) {
+        val dadas = TransitousParser.plano(fixture("transitous-plan.json"))
+        resposta = Resultado.Ok(dadas)
+        val vm = vm()
+        vm.definirOrigem(cais)
+        vm.definirHora(TipoHora.CHEGAR, LocalTime.of(4, 0))
+        vm.definirDestino(oriente)
+        advanceUntilIdle()
+        assertTrue(dadas.itinerarios[2] in (vm.estado.value as EstadoRotas.Prontas).itinerarios)
+        assertFalse(dadas.itinerarios[0] in (vm.estado.value as EstadoRotas.Prontas).itinerarios)
+    }
+
+    @Test fun melhorParaTiVaiParaAFrente() = runTest(despachante) {
+        val dadas = TransitousParser.plano(fixture("transitous-plan.json"))
+        val devagar = dadas.itinerarios[1]
+        // A 208 é a mais demorada: só vai à frente de quem a costuma apanhar, e sem chegar 25 min mais tarde.
+        resposta = Resultado.Ok(dadas.copy(itinerarios = listOf(dadas.itinerarios[0], devagar.copy(chegada = dadas.itinerarios[0].chegada.plusSeconds(300)))))
+        viagens = List(3) { ViagemFeita(listOf("208"), 0, 4) }
+        val vm = vm()
+        vm.definirOrigem(cais)
+        vm.definirDestino(oriente)
+        advanceUntilIdle()
+        val prontas = vm.estado.value as EstadoRotas.Prontas
+        assertEquals("208", prontas.itinerarios.first().etapas.first { !it.aPe }.linhaNome)
+        assertEquals(Razao.Linha("208", 3), prontas.razao)
+        assertEquals(prontas.itinerarios, prontas.grupos.map { it.single() })
+        assertEquals(etiquetas(prontas.itinerarios), prontas.etiquetas)
+    }
+
+    @Test fun cartaoJuntaAsPartidasDasSuasLinhas() = runTest(despachante) {
+        val dadas = TransitousParser.plano(fixture("transitous-plan.json"))
+        val (a, _, b) = dadas.itinerarios
+        val outraLinha = b.copy(etapas = b.etapas.map { it.copy(linhaNome = it.linhaNome?.let { "208" }) })
+        resposta = Resultado.Ok(dadas.copy(itinerarios = listOf(a, outraLinha)))
+        val vm = vm(proximasPartidas = { e -> listOf(partida(e.linhaNome!!, if (e.linhaNome == "210") 4 else 2), partida(e.linhaNome!!, 30)) })
+        vm.definirOrigem(cais)
+        vm.definirDestino(oriente)
+        advanceUntilIdle()
+        val prontas = vm.estado.value as EstadoRotas.Prontas
+        assertEquals(1, prontas.itinerarios.size)
+        assertEquals(listOf("208" to 2L, "210" to 4L), prontas.partidas.getValue(0).take(2).map { it.linhaNome to Duration.between(Instant.parse("2026-11-01T09:00:00Z"), it.programada).toMinutes() })
+        assertEquals(3, prontas.partidas.getValue(0).size)
     }
 
     @Test fun rotasOrdenadasPelaPreferencia() = runTest(despachante) {
@@ -168,7 +223,7 @@ class RotasViewModelTest {
         vm.definirOrigem(cais)
         vm.definirDestino(oriente)
         advanceUntilIdle()
-        val rotas = ordenar(dadas.itinerarios, Ordem.MENOS_A_PE)
+        val rotas = ordenar(dadas.itinerarios.take(2), Ordem.MENOS_A_PE) // a terceira junta-se à primeira
         assertEquals(dadas.itinerarios[1], rotas.first()) // a mais demorada, mas a que anda menos a pé
         assertEquals(rotas, (vm.estado.value as EstadoRotas.Prontas).itinerarios)
         assertEquals(etiquetas(rotas), (vm.estado.value as EstadoRotas.Prontas).etiquetas)
@@ -182,7 +237,7 @@ class RotasViewModelTest {
         vm.definirDestino(oriente)
         advanceUntilIdle()
         val agora = vm.estado.value as EstadoRotas.Prontas
-        assertEquals(setOf(0, 1, 2), agora.partidas.keys) // um por rota
+        assertEquals(setOf(0, 1), agora.partidas.keys) // um por cartão (a 210 das 02:28 e a das 03:28 são um só)
         assertEquals(partidasDaParagem, agora.partidas[0])
         val pedidas = etapasPedidas.size
         vm.definirHora(TipoHora.PARTIR, LocalTime.of(10, 0))
@@ -193,8 +248,9 @@ class RotasViewModelTest {
 
     @Test fun paragemRepetidaPedeUmaVez() = runTest(despachante) {
         val rotas = TransitousParser.rotas(fixture("transitous-plan.json"))
-        // Duas rotas com a mesma primeira etapa em veículo (a da 210) e uma de outra linha.
-        resposta = plano(rotas[0], rotas[1], rotas[0])
+        // Dois cartões com a mesma primeira etapa em veículo (a da 210, que num deles ainda anda a pé até outro sítio) e um de outra linha.
+        val comTransbordo = rotas[0].copy(etapas = rotas[0].etapas + rotas[1].etapas, transbordos = 1)
+        resposta = plano(rotas[0], rotas[1], comTransbordo)
         partidasDaParagem = listOf(partida("210", 3))
         val vm = vm()
         vm.definirOrigem(cais)
@@ -213,9 +269,9 @@ class RotasViewModelTest {
         vm.definirDestino(oriente)
         advanceUntilIdle()
         val prontas = vm.estado.value as EstadoRotas.Prontas
-        assertEquals(3, prontas.itinerarios.size)
+        assertEquals(2, prontas.itinerarios.size)
         assertTrue(prontas.partidas.isEmpty())
-        assertEquals(3, etapasPedidas.size) // pediu-se (três etapas diferentes), todos falharam e a lista ficou
+        assertEquals(2, etapasPedidas.size) // pediu-se (uma vez por linha), todos falharam e a lista ficou
         assertFalse(prontas.erroPagina)
     }
 

@@ -1,7 +1,9 @@
 package pt.pixellusitano.paragemcerta.ui.rotas
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -18,9 +20,11 @@ import pt.pixellusitano.paragemcerta.core.fontes.transitous.TransitousParser
 import pt.pixellusitano.paragemcerta.core.modelo.Chegada
 import pt.pixellusitano.paragemcerta.core.modelo.Filtros
 import pt.pixellusitano.paragemcerta.core.modelo.Fonte
+import pt.pixellusitano.paragemcerta.core.modelo.Itinerario
 import pt.pixellusitano.paragemcerta.core.modelo.Lugar
 import pt.pixellusitano.paragemcerta.core.modelo.Modo
 import pt.pixellusitano.paragemcerta.core.modelo.TipoLugar
+import pt.pixellusitano.paragemcerta.core.rotas.Razao
 import pt.pixellusitano.paragemcerta.core.rotas.etiquetas
 import pt.pixellusitano.paragemcerta.dados.fixture
 import pt.pixellusitano.paragemcerta.ui.tema.ModoTema
@@ -109,6 +113,43 @@ class CartaoRotaTest {
         val passou = partida("2026-11-01T11:04:00Z", "2026-11-01T11:05:00Z")
         cartao(listOf(passou, aoVivo18))
         parteDe("18").assertIsDisplayed()
+    }
+
+    /** A mesma rota noutra linha e [min] minutos mais tarde. */
+    private fun naLinha(linha: String, min: Long) = rota.copy(
+        etapas = rota.etapas.map { e -> e.copy(linhaNome = e.linhaNome?.let { linha }, partida = e.partida.plusSeconds(min * 60), chegada = e.chegada.plusSeconds(min * 60)) },
+        partida = rota.partida.plusSeconds(min * 60), chegada = rota.chegada.plusSeconds(min * 60),
+    )
+
+    private fun cartaoDe(todas: List<Itinerario>, partidas: List<Chegada>? = null, razao: Razao? = null) = regra.setContent {
+        TemaParagemCerta(ModoTema.CLARO) {
+            CartaoRota(todas.first(), emptySet(), comAlerta = false, aoAbrir = {}, partidas = partidas, agora = agora, todas = todas, razao = razao)
+        }
+    }
+
+    private fun descricao() = regra.onNode(hasContentDescription("Rota de", substring = true))
+        .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
+
+    @Test fun linhasJuntasMostramOsSelosECadaHoraASuaLinha() {
+        cartaoDe(listOf(rota, naLinha("208", 12)), listOf(aoVivo3, horario.copy(linhaNome = "208")))
+        regra.onNodeWithText("210", useUnmergedTree = true).assertIsDisplayed()
+        regra.onNodeWithText("208", useUnmergedTree = true).assertIsDisplayed()
+        parteDe("3 (210), 11:37 (208)").assertIsDisplayed()
+        assertTrue(descricao(), "autocarro 210 ou 208" in descricao() && "daqui a 3 minutos na 210, às 11:37 na 208" in descricao())
+    }
+
+    @Test fun semPartidasAoVivoDizAsOutrasHoras() {
+        cartaoDe(listOf(rota, naLinha("210", 30), naLinha("210", 60)))
+        saiDe().assertIsDisplayed()
+        regra.onNodeWithText("Também às 03:00, 03:30", useUnmergedTree = true).assertIsDisplayed()
+        assertTrue(descricao(), "Também às 03:00, 03:30" in descricao())
+    }
+
+    @Test fun melhorParaTiMostraARazao() {
+        cartaoDe(listOf(rota), razao = Razao.Linha("210", 4))
+        regra.onNodeWithText("Melhor para ti", useUnmergedTree = true).assertIsDisplayed()
+        regra.onNodeWithText("Já fizeste 4 viagens na linha 210", useUnmergedTree = true).assertIsDisplayed()
+        assertTrue(descricao(), descricao().startsWith("Melhor para ti: Já fizeste 4 viagens na linha 210. Rota de"))
     }
 
     private val umaRota = listOf(rota)

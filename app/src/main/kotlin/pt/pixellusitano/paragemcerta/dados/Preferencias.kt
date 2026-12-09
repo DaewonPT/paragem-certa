@@ -15,6 +15,7 @@ import pt.pixellusitano.paragemcerta.core.modelo.Filtros
 import pt.pixellusitano.paragemcerta.core.modelo.Modo
 import pt.pixellusitano.paragemcerta.core.modelo.Ordem
 import pt.pixellusitano.paragemcerta.core.modelo.Ritmo
+import pt.pixellusitano.paragemcerta.core.rotas.ViagemFeita
 import pt.pixellusitano.paragemcerta.ui.tema.ModoTema
 
 /** O ecrã em que a app abre; FAVORITOS é o Início com o painel dos favoritos aberto. */
@@ -74,6 +75,20 @@ class Preferencias(private val loja: DataStore<Preferences>) {
 
     /** As perturbações oficiais já vistas ("cm:<id>", "metro:<linha>:<hash>"), da mais antiga para a mais nova; só no telemóvel. */
     val perturbacoesVistas: Flow<Set<String>> = loja.data.map { lerLista(it, PERTURBACOES_VISTAS) }
+
+    /** As últimas [MAX_VIAGENS] viagens começadas, da mais antiga para a mais nova, para o "melhor para ti": linhas, transbordos e tempo a pé. */
+    val viagensFeitas: Flow<List<ViagemFeita>> = loja.data.map(::lerViagens)
+
+    suspend fun registarViagem(v: ViagemFeita) {
+        loja.edit { it[VIAGENS_FEITAS] = Json.encodeToString((lerViagens(it) + v).takeLast(MAX_VIAGENS)) }
+    }
+
+    suspend fun esquecerViagens() {
+        loja.edit { it.remove(VIAGENS_FEITAS) }
+    }
+
+    private fun lerViagens(p: Preferences): List<ViagemFeita> =
+        p[VIAGENS_FEITAS]?.let { runCatching { Json.decodeFromString<List<ViagemFeita>>(it) }.getOrNull() }.orEmpty()
 
     suspend fun definirAvisosComunidade(ligado: Boolean) {
         loja.edit { it[AVISOS_COMUNIDADE] = ligado }
@@ -182,5 +197,7 @@ class Preferencias(private val loja: DataStore<Preferences>) {
         val CAMADA_GIRA = booleanPreferencesKey("camada_gira")
         val PERTURBACOES_VISTAS = stringPreferencesKey("perturbacoes_vistas")
         const val MAX_OCULTOS = 500
+        val VIAGENS_FEITAS = stringPreferencesKey("viagens_feitas")
+        const val MAX_VIAGENS = 50
     }
 }

@@ -26,6 +26,7 @@ import pt.pixellusitano.paragemcerta.core.modelo.Fonte
 import pt.pixellusitano.paragemcerta.core.modelo.Lugar
 import pt.pixellusitano.paragemcerta.core.modelo.Modo
 import pt.pixellusitano.paragemcerta.core.modelo.TipoLugar
+import pt.pixellusitano.paragemcerta.core.rotas.Razao
 import pt.pixellusitano.paragemcerta.core.rotas.etiquetas
 import pt.pixellusitano.paragemcerta.dados.fixture
 import pt.pixellusitano.paragemcerta.ui.tema.ModoTema
@@ -75,6 +76,31 @@ class RotasScreenshotTest {
         val uma = rotas.take(1)
         TemaParagemCerta(ModoTema.CLARO) {
             Rotas(EstadoRotas.Prontas(uma, etiquetas(uma), "EARLIER|1793498820", "LATER|1793503740", comPartidas.partidas, erroPagina = true))
+        }
+    }
+
+    /** Duas linhas no mesmo cartão, com a "melhor para ti"; o segundo cartão junta horas da mesma linha, sem partidas ao vivo. */
+    private val juntas = rotas[2].let { r ->
+        val na208 = r.copy(etapas = r.etapas.map { e -> e.copy(linhaNome = e.linhaNome?.let { "208" }) })
+        val lista = listOf(rotas[0], rotas[1])
+        EstadoRotas.Prontas(
+            lista, etiquetas(lista), grupos = listOf(listOf(rotas[0], na208), listOf(rotas[1], r)), razao = Razao.Linha("210", 4),
+            partidas = mapOf(0 to comPartidas.partidas.getValue(0).mapIndexed { i, c -> if (i == 1) c.copy(linhaNome = "208") else c }),
+        )
+    }
+
+    @Test fun rotas_juntas_claro() = captureRoboImage("src/test/screenshots/rotas_juntas_claro.png") {
+        TemaParagemCerta(ModoTema.CLARO) { Rotas(juntas) }
+    }
+
+    @Test fun rotas_juntas_escuro() = captureRoboImage("src/test/screenshots/rotas_juntas_escuro.png") {
+        TemaParagemCerta(ModoTema.ESCURO) { Rotas(juntas) }
+    }
+
+    @Test fun rotas_juntas_letra200() = captureRoboImage("src/test/screenshots/rotas_juntas_letra200.png") {
+        val d = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale = 2f)) {
+            TemaParagemCerta(ModoTema.CLARO) { Rotas(juntas) }
         }
     }
 

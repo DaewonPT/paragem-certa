@@ -1,5 +1,11 @@
 package pt.pixellusitano.paragemcerta.ui.rotas
 
+import androidx.compose.foundation.background
+import pt.pixellusitano.paragemcerta.core.aovivo.chaveMetro
+import pt.pixellusitano.paragemcerta.core.aovivo.nomeLinhaMetro
+import pt.pixellusitano.paragemcerta.core.modelo.Etapa
+import pt.pixellusitano.paragemcerta.core.rotas.Razao
+import pt.pixellusitano.paragemcerta.core.rotas.emVeiculo
 import pt.pixellusitano.paragemcerta.ui.comum.SeloModo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,6 +52,7 @@ import pt.pixellusitano.paragemcerta.ui.comum.corDaLinha
 import pt.pixellusitano.paragemcerta.ui.comum.ladoDoIcone
 import pt.pixellusitano.paragemcerta.ui.comum.minutos
 import pt.pixellusitano.paragemcerta.ui.comum.situacaoAtraso
+import pt.pixellusitano.paragemcerta.ui.tema.Azulejo
 import pt.pixellusitano.paragemcerta.ui.tema.CoresAtraso
 import pt.pixellusitano.paragemcerta.ui.tema.Icones
 import pt.pixellusitano.paragemcerta.ui.tema.LocalEscuro
@@ -89,8 +96,12 @@ internal fun textoPartidas(partidas: List<Chegada>, agora: Instant): List<Pair<S
     (if (m == 0L) "a chegar" else m?.toString() ?: (c.prevista ?: c.programada).horaLisboa()) to (c.prevista != null)
 }
 
-/** "daqui a 3 minutos, 18 minutos, às 11:37": o "daqui a" abre cada grupo de minutos seguidos. */
-private fun frasePartidas(partidas: List<Chegada>, agora: Instant): String {
+/** As linhas de cada etapa em veículo das [rotas] de um cartão, sem repetir: [["1103", "1107"], ["Az"]]. */
+private fun linhasPorEtapa(rotas: List<Itinerario>): List<List<Etapa>> =
+    rotas.first().emVeiculo.indices.map { j -> rotas.mapNotNull { it.emVeiculo.getOrNull(j) }.distinctBy { it.linhaNome } }
+
+/** "daqui a 3 minutos, 18 minutos, às 11:37": o "daqui a" abre cada grupo de minutos seguidos; com [comLinha], "às 11:37 na 1107". */
+private fun frasePartidas(partidas: List<Chegada>, agora: Instant, comLinha: Boolean): String {
     var emMinutos = false
     return partidas.joinToString(", ") { c ->
         val m = minutosPara(c, agora)
@@ -99,7 +110,7 @@ private fun frasePartidas(partidas: List<Chegada>, agora: Instant): String {
             0L -> "a chegar"
             else -> (if (emMinutos) "" else "daqui a ") + minutos(m)
         }
-        frase.also { emMinutos = m != null && m > 0 }
+        (if (comLinha) "$frase na ${c.linhaNome}" else frase).also { emMinutos = m != null && m > 0 }
     }
 }
 
@@ -117,10 +128,13 @@ fun relatoDoCartao(it: Itinerario, relatos: List<RelatoRemoto>): RelatoRemoto? {
 internal fun descricaoRota(
     it: Itinerario, etiquetas: List<String>, comAlerta: Boolean, limites: Limites,
     partidas: List<Chegada>? = null, agora: Instant = Instant.now(), relatoTexto: String? = null,
+    todas: List<Itinerario> = listOf(it), destaque: String? = null, tambem: String? = null,
 ): String {
+    val linhas = linhasPorEtapa(todas)
+    var veiculo = 0
     val etapas = it.etapas.joinToString(", ") { e ->
         if (e.aPe) "a pé ${minutosDe(Duration.between(e.partida, e.chegada))} min"
-        else listOfNotNull(nomeModo(e.modo).lowercase(), e.linhaNome).joinToString(" ")
+        else listOf(nomeModo(e.modo).lowercase(), linhas[veiculo++].mapNotNull { l -> l.linhaNome }.joinToString(" ou ")).filter { t -> t.isNotEmpty() }.joinToString(" ")
     }.replaceFirstChar { c -> c.uppercase() }
     val transbordos = when (it.transbordos) {
         0 -> "sem transbordos"
@@ -129,13 +143,14 @@ internal fun descricaoRota(
     }
     val primeira = it.etapas.firstOrNull { e -> !e.aPe }
     return listOfNotNull(
+        destaque,
         "Rota de ${textoDuracao(it.duracao)}, das ${it.partida.horaLisboa()} às ${it.chegada.horaLisboa()}",
         etapas,
         "${minutosDe(it.tempoAPe)} min a pé, $transbordos",
         primeira?.let { e ->
             "Sai de ${e.de.nome} às ${e.partida.horaLisboa()}, ${situacaoAtraso(e.partidaProgramada, e.partida.takeIf { e.aoVivo }, limites)}"
         },
-        partidas?.takeIf { p -> p.isNotEmpty() }?.let { p -> "Próximas partidas: ${frasePartidas(p, agora)}" },
+        partidas?.takeIf { p -> p.isNotEmpty() }?.let { p -> "Próximas partidas: ${frasePartidas(p, agora, linhas.first().size > 1)}" } ?: tambem,
         etiquetas.takeIf { e -> e.isNotEmpty() }?.let { e -> "Etiquetas: ${e.joinToString(", ")}" },
         // O relato confirmado fica no lugar do aviso numa linha, com o mesmo texto do cartão.
         relatoTexto ?: "Aviso numa linha".takeIf { comAlerta },
@@ -152,10 +167,46 @@ private fun AvisoDaLinha(texto: String) {
     }
 }
 
+/** "na 1103", "na linha Azul", "na Linha de Sintra": como se diz a linha numa frase. */
+private fun linhaPorExtenso(nome: String): String {
+    val metro = chaveMetro(nome)?.let(::nomeLinhaMetro)
+    return when {
+        metro != null -> "linha $metro"
+        nome.startsWith("Linha ") -> nome
+        else -> "linha $nome"
+    }
+}
+
+@Composable
+private fun textoRazao(r: Razao): String = when (r) {
+    is Razao.Linha -> stringResource(R.string.rotas_razao_linha, r.vezes, linhaPorExtenso(r.nome))
+    Razao.SemTransbordos -> stringResource(R.string.rotas_razao_sem_transbordos)
+    Razao.PoucoAPe -> stringResource(R.string.rotas_razao_pouco_a_pe)
+}
+
+/** A faixa amarela do "melhor para ti", por cima do cartão e já com a razão à vista; o leitor de ecrã ouve-a na descrição do cartão. */
+@Composable
+private fun FaixaMelhor(razao: String) {
+    Row(
+        Modifier.fillMaxWidth().background(Azulejo.Eletrico).clearAndSetSemantics {}.padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(Icones.EstrelaCheia, null, Modifier.size(ladoDoIcone(20)), tint = Azulejo.Tinta)
+        Column {
+            Text(stringResource(R.string.rotas_melhor_para_ti), color = Azulejo.Tinta, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleSmall)
+            Text(razao, color = Azulejo.Tinta, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+private const val MAX_LINHAS_NO_SELO = 3
+
 /**
  * Um itinerário na lista: duração, horas, etapas, a pé e transbordos, a 1.ª partida com cor de atraso (ou, havendo [partidas],
  * as próximas partidas dessa linha) e as etiquetas. A lista pode ficar aberta enquanto o relógio anda: as que já passaram não contam.
  * Com um [relato] confirmado (ver [relatoDoCartao]) o cartão diz "Desvio confirmado na 736" (com o triângulo de aviso) no lugar do "aviso numa linha".
+ * [todas]: as rotas deste cartão (ver agrupar), com a própria; os selos juntam as linhas delas e, sem [partidas], dizem-se as outras horas.
+ * [razao]: porque é que esta é a "melhor para ti".
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -168,8 +219,18 @@ fun CartaoRota(
     partidas: List<Chegada>? = null,
     agora: Instant = Instant.now(),
     relato: RelatoRemoto? = null,
+    todas: List<Itinerario> = listOf(it),
+    razao: Razao? = null,
 ) {
     val cores = MaterialTheme.colorScheme
+    val linhas = linhasPorEtapa(todas)
+    // Com várias linhas, cada hora diz a sua; nomes compridos ("Linha da Azambuja") não cabem e já estão nos selos.
+    val variasLinhas = linhas.firstOrNull().orEmpty().let { l -> l.size > 1 && l.all { e -> (e.linhaNome?.length ?: 0) in 1..5 } }
+    val outras = (todas - it).mapNotNull { r -> r.emVeiculo.firstOrNull() }.take(3)
+    val tambem = if (outras.isEmpty()) null else stringResource(
+        R.string.rotas_tambem_as, outras.joinToString(", ") { e -> e.partida.horaLisboa() + if (variasLinhas) " (${e.linhaNome})" else "" },
+    )
+    val textoRazao = razao?.let { r -> textoRazao(r) }
     val primeira = it.etapas.firstOrNull { e -> !e.aPe }
     val proximas = partidas.orEmpty().filter { p -> aindaPorChegar(p, agora) }
     val nomes = etiquetas.sortedBy { e -> e.ordinal }.map { e -> textoEtiqueta(e) }
@@ -177,8 +238,10 @@ fun CartaoRota(
     val textoRelato = if (relato != null && tipoRelato != null) {
         stringResource(R.string.rotas_relato_confirmado, stringResource(nomeDoTipo(tipoRelato)), relato.linha)
     } else null
-    val descricao = descricaoRota(it, nomes, comAlerta, limites, proximas, agora, textoRelato)
+    val destaque = textoRazao?.let { r -> "${stringResource(R.string.rotas_melhor_para_ti)}: $r" }
+    val descricao = descricaoRota(it, nomes, comAlerta, limites, proximas, agora, textoRelato, todas, destaque, tambem)
     CartaoAzulejo(Modifier.fillMaxWidth(), aoTocar = aoAbrir) {
+        if (textoRazao != null) FaixaMelhor(textoRazao)
         Column(
             Modifier.padding(16.dp).clearAndSetSemantics { contentDescription = descricao },
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -195,13 +258,20 @@ fun CartaoRota(
                 horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
+                var veiculo = 0
                 it.etapas.forEachIndexed { i, e ->
                     if (i > 0) Icon(Icones.Seguinte, null, Modifier.size(ladoDoIcone(16)), tint = cores.onSurfaceVariant)
                     if (e.aPe) Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icones.APe, null, Modifier.size(ladoDoIcone(16)), tint = cores.onSurfaceVariant)
                         Text(minutosDe(Duration.between(e.partida, e.chegada)).toString(), color = cores.onSurfaceVariant)
                     }
-                    else e.linhaNome?.let { SeloLinha(it, corDaLinha(e.cor, e.modo)) } ?: SeloModo(e.modo, corDaLinha(e.cor, e.modo))
+                    else {
+                        val daEtapa = linhas[veiculo++]
+                        daEtapa.take(MAX_LINHAS_NO_SELO).forEach { l ->
+                            l.linhaNome?.let { n -> SeloLinha(n, corDaLinha(l.cor, l.modo)) } ?: SeloModo(l.modo, corDaLinha(l.cor, l.modo))
+                        }
+                        if (daEtapa.size > MAX_LINHAS_NO_SELO) Text("+${daEtapa.size - MAX_LINHAS_NO_SELO}", color = cores.onSurfaceVariant)
+                    }
                 }
             }
             val transbordos =
@@ -227,6 +297,7 @@ fun CartaoRota(
                     textoPartidas(proximas, agora).forEachIndexed { i, (tempo, aoVivo) ->
                         if (i > 0) append(", ")
                         withStyle(SpanStyle(color = if (aoVivo) aHoras else cores.onSurfaceVariant, fontWeight = FontWeight.ExtraBold)) { append(tempo) }
+                        if (variasLinhas) append(" (${proximas[i].linhaNome})")
                     }
                 }
                 Text(tempos, color = cores.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -243,6 +314,7 @@ fun CartaoRota(
                         RotuloAtraso(e.partidaProgramada, prevista, limites, cor)
                     }
                 }
+                if (tambem != null) Text(tambem, color = cores.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             }
             if (etiquetas.isNotEmpty() || comAlerta || textoRelato != null) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.CenterVertically) {

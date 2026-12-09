@@ -1,7 +1,12 @@
 package pt.pixellusitano.paragemcerta.ui.rotas
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
+import pt.pixellusitano.paragemcerta.core.rotas.emVeiculo
+import pt.pixellusitano.paragemcerta.ui.comum.bordaDoFiltro
 import pt.pixellusitano.paragemcerta.ui.tema.Icones
 import androidx.compose.material3.Icon
 import pt.pixellusitano.paragemcerta.ui.comum.SeloModo
@@ -98,6 +103,9 @@ import java.time.Instant
 /** Sem desenho da fonte, o troço vai em linha reta de uma ponta à outra. */
 private fun Etapa.pontos() = desenho.ifEmpty { listOf(de.lat to de.lon, para.lat to para.lon) }
 
+/** "1103", "Vd + Vm": as linhas da rota, por ordem. */
+private fun Itinerario.linhas() = emVeiculo.mapNotNull { it.linhaNome }.joinToString(" + ")
+
 internal fun hex(c: Color) = "#%06X".format(c.toArgb() and 0xFFFFFF)
 
 /** O percurso de cada etapa no mapa, com a cor da linha. Com [atual] (a etapa da viagem), as outras vão esbatidas. */
@@ -123,6 +131,7 @@ fun Itinerario.comNomes(de: String, para: String): Itinerario = copy(
 /**
  * [seguida]: a etapa cujo autocarro se mostra no mapa, só uma de cada vez (null = nenhuma); [aoSeguir] escolhe outra.
  * [comunidadeLigada]: o interruptor `comunidade` da config, para a viagem saber se pode pedir os relatos ao servidor.
+ * [partidas]: as rotas do mesmo cartão, com esta; tocar noutra ([aoEscolherPartida]) troca a rota aberta.
  */
 @Composable
 fun DetalheRotaEcra(
@@ -130,6 +139,7 @@ fun DetalheRotaEcra(
     seguida: Int?, aoSeguir: (Int) -> Unit,
     preparar: Boolean, aoPreparar: (Boolean) -> Unit,
     comunidadeLigada: Boolean = false,
+    partidas: List<Itinerario> = emptyList(), aoEscolherPartida: (Itinerario) -> Unit = {},
 ) {
     val contexto = LocalContext.current
     val escuro = LocalEscuro.current
@@ -160,6 +170,8 @@ fun DetalheRotaEcra(
                 paragemDoVeiculo = etapaSeguida?.de?.let { it.lat to it.lon },
             )
         },
+        partidas = partidas,
+        aoEscolherPartida = aoEscolherPartida,
         seguida = seguida,
         estadoAutocarro = estadoAutocarro,
         aoVerAutocarro = { i -> if (seguida == i) centrar++ else aoSeguir(i) },
@@ -264,6 +276,8 @@ fun DetalheRotaConteudo(
     seguida: Int? = null,
     estadoAutocarro: EstadoAutocarro = EstadoAutocarro.A_PROCURAR,
     aoVerAutocarro: (Int) -> Unit = {},
+    partidas: List<Itinerario> = emptyList(),
+    aoEscolherPartida: (Itinerario) -> Unit = {},
 ) {
     val cores = MaterialTheme.colorScheme
     Box(modifier.fillMaxSize().background(cores.background)) {
@@ -296,6 +310,22 @@ fun DetalheRotaConteudo(
                         "${textoDuracao(it.duracao)} · ${it.partida.horaLisboa()} – ${it.chegada.horaLisboa()}",
                         color = cores.onSurfaceVariant,
                     )
+                }
+            }
+            if (partidas.size > 1) item {
+                val variasLinhas = partidas.distinctBy { r -> r.linhas() }.size > 1
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(R.string.detalhe_outras_partidas), color = cores.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        partidas.forEach { r ->
+                            val escolhida = r == it
+                            val hora = r.emVeiculo.first().partida.horaLisboa()
+                            FilterChip(
+                                selected = escolhida, onClick = { if (!escolhida) aoEscolherPartida(r) }, border = bordaDoFiltro(escolhida),
+                                label = { Text(if (variasLinhas) "$hora · ${r.linhas()}" else hora) },
+                            )
+                        }
+                    }
                 }
             }
             item {

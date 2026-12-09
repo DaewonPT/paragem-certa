@@ -2,6 +2,7 @@ package pt.pixellusitano.paragemcerta.ui.rotas
 
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.foundation.layout.size
+import kotlinx.coroutines.flow.first
 import pt.pixellusitano.paragemcerta.ui.tema.iconeModo
 import androidx.compose.material3.Icon
 import androidx.activity.compose.BackHandler
@@ -114,7 +115,7 @@ fun RotasEcra(
             repositorio::planear, repositorio::registarRecente, repositorio::linhasComAlerta,
             preferencias.filtros, preferencias::definirFiltros, { repositorio.proximasPartidas(it) }, origem = origem, destino = destino,
             planearAgora = { de, para, agora, f, cursor -> repositorio.planearComTempoReal(de, para, agora, f, { PRAZO_CHEGADAS }, cursor) },
-            nomearLugar = repositorio::lugarEm,
+            nomearLugar = repositorio::lugarEm, viagensFeitas = { preferencias.viagensFeitas.first() },
         )
     }
     val pedido by vm.pedido.collectAsStateWithLifecycle()
@@ -127,7 +128,7 @@ fun RotasEcra(
     val comPosicao by vm.comPosicao.collectAsStateWithLifecycle()
     // Os relatos confirmados das linhas das rotas que estão no ecrã: um pedido por lista de rotas (a cache de 2 min evita repetir),
     // só quando a pessoa pede as rotas; com a comunidade desligada a Comunidade não pede nada e a lista fica vazia.
-    val linhas = remember(estado) { linhasDasRotas((estado as? EstadoRotas.Prontas)?.itinerarios.orEmpty()) }
+    val linhas = remember(estado) { linhasDasRotas((estado as? EstadoRotas.Prontas)?.grupos.orEmpty().flatten()) }
     val relatos by produceState(emptyList<RelatoRemoto>(), linhas) {
         value = if (linhas.isEmpty()) emptyList() else comunidade.confirmadosNasLinhas(linhas)
     }
@@ -172,6 +173,8 @@ fun RotasEcra(
             preparar = preparar,
             aoPreparar = vm::preparar,
             comunidadeLigada = comunidadeLigada,
+            partidas = (estado as? EstadoRotas.Prontas)?.grupos?.firstOrNull { rota in it }.orEmpty(),
+            aoEscolherPartida = vm::abrir,
         )
         null -> RotasConteudo(
             pedido = pedido, estado = estado, filtros = filtros, alertas = alertas, agora = agora,
@@ -323,13 +326,17 @@ fun RotasConteudo(
                         }
                     }
                     itemsIndexed(estado.itinerarios) { i, it ->
+                        val todas = estado.grupos[i]
+                        // Um aviso ou um relato numa das linhas do cartão é do cartão.
+                        val comTodasAsLinhas = it.copy(etapas = todas.flatMap { r -> r.etapas })
                         Box(recuo) {
                             CartaoRota(
                                 it, estado.etiquetas.getOrElse(i) { emptySet() },
-                                comAlerta = it.etapas.any { e -> !e.aPe && e.linhaNome in alertas },
+                                comAlerta = comTodasAsLinhas.etapas.any { e -> !e.aPe && e.linhaNome in alertas },
                                 aoAbrir = { aoAbrirRota(it) },
                                 partidas = estado.partidas[i], agora = agora,
-                                relato = relatoDoCartao(it, relatos),
+                                relato = relatoDoCartao(comTodasAsLinhas, relatos),
+                                todas = todas, razao = estado.razao.takeIf { i == 0 },
                             )
                         }
                     }

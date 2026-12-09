@@ -39,6 +39,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import pt.pixellusitano.paragemcerta.R
 import pt.pixellusitano.paragemcerta.core.modelo.Itinerario
+import pt.pixellusitano.paragemcerta.core.rotas.comoViagemFeita
 import pt.pixellusitano.paragemcerta.core.viagem.PlanoViagem
 import pt.pixellusitano.paragemcerta.core.viagem.Viagem
 import pt.pixellusitano.paragemcerta.dados.Preferencias
@@ -202,6 +203,7 @@ fun PreparacaoViagem(
         when (passo) {
             null -> if (withContext(Dispatchers.IO) { comecarViagem(contexto, itinerario, a.som, a.vibrar, a.avisosComunidade, a.ocultos, a.relatos, a.vistas) }) {
                 preferencias.marcarPrimeiraViagemFeita()
+                preferencias.registarViagem(itinerario.comoViagemFeita())
                 aoComecou()
             } else {
                 Toast.makeText(contexto, R.string.viagem_nao_comecou, Toast.LENGTH_LONG).show()

@@ -28,6 +28,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import pt.pixellusitano.paragemcerta.core.rotas.comoViagemFeita
 import pt.pixellusitano.paragemcerta.dados.Preferencias
 import pt.pixellusitano.paragemcerta.ui.tema.ModoTema
 import pt.pixellusitano.paragemcerta.ui.tema.TemaParagemCerta
@@ -82,6 +83,7 @@ class PreparacaoViagemTest {
         assertNotNull(FicheirosViagem.lerEstado(c))
         assertEquals(ServicoViagem.ACAO_COMECAR, shadowOf(c as Application).nextStartedService.action)
         assertTrue(primeiraViagemFeita())
+        assertEquals(listOf(itinerario.comoViagemFeita()), runBlocking { preferencias.viagensFeitas.first() })
     }
 
     @Test fun naPrimeiraViagemExplicaABateriaEEsperaPelaPessoa() {

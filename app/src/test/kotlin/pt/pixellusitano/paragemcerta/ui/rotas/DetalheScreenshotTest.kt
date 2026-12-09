@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -65,12 +66,34 @@ class DetalheScreenshotTest {
     private fun Detalhe(
         aoComecar: () -> Unit = {}, itinerario: Itinerario = rota, seguida: Int? = null,
         estado: EstadoAutocarro = EstadoAutocarro.A_PROCURAR, aoVerAutocarro: (Int) -> Unit = {},
+        partidas: List<Itinerario> = emptyList(), aoEscolherPartida: (Itinerario) -> Unit = {},
     ) = DetalheRotaConteudo(
         itinerario, de = "Cais do Sodré", para = "Oriente",
         mapa = { Box(Modifier.fillMaxSize().background(if (LocalEscuro.current) Color(0xFF0C0C0C) else Color(0xFFDDE5F0))) },
         aoVoltar = {}, aoComecar = aoComecar, aoPartilhar = {}, aoAbrirTvde = {}, modifier = Modifier.width(360.dp),
         seguida = seguida, estadoAutocarro = estado, aoVerAutocarro = aoVerAutocarro,
+        partidas = partidas, aoEscolherPartida = aoEscolherPartida,
     )
+
+    private val maisTarde = TransitousParser.rotas(fixture("transitous-plan.json"))[2]
+        .let { r -> r.copy(etapas = r.etapas.map { e -> e.copy(linhaNome = e.linhaNome?.let { "208" }) }) }
+
+    @Test fun detalhe_partidas() = captureRoboImage("src/test/screenshots/detalhe_partidas.png") {
+        TemaParagemCerta(ModoTema.CLARO) { Detalhe(partidas = listOf(rota, maisTarde)) }
+    }
+
+    @Test fun tocarNoutraPartidaTrocaARota() {
+        val escolhidas = mutableListOf<Itinerario>()
+        regra.setContent { TemaParagemCerta(ModoTema.CLARO) { Detalhe(partidas = listOf(rota, maisTarde), aoEscolherPartida = { escolhidas += it }) } }
+        regra.onNodeWithText("02:30 · 210").assertIsSelected().performClick() // a que já está aberta não faz nada
+        regra.onNodeWithText("03:30 · 208").performClick()
+        assertEquals(listOf(maisTarde), escolhidas)
+    }
+
+    @Test fun comUmaSoPartidaNaoHaEscolha() {
+        regra.setContent { TemaParagemCerta(ModoTema.CLARO) { Detalhe(partidas = listOf(rota)) } }
+        regra.onNodeWithText("Escolhe a partida").assertDoesNotExist()
+    }
 
     @Test fun detalhe_claro() = captureRoboImage("src/test/screenshots/detalhe_claro.png") {
         TemaParagemCerta(ModoTema.CLARO) { Detalhe() }
