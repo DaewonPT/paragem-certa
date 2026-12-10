@@ -140,14 +140,13 @@ class AvisaMeTest {
             )
         }
 
-    @Test fun oBotaoFicaAntesDeReportarErroEAbre() {
+    // Uma paragem pode ter dezenas de partidas: por baixo delas, o botão não se encontrava.
+    @Test fun oBotaoFicaPorCimaDasChegadasEAbre() {
         var toques = 0
         regra.setContent { Ecra(aoAvisaMe = { toques++ }) }
-        regra.onNodeWithText("Reportar erro").performScrollTo()
-        regra.onNodeWithText("Avisa-me").performScrollTo()
-        val avisa = regra.onNodeWithText("Avisa-me").fetchSemanticsNode().boundsInRoot.top
-        val reportar = regra.onNodeWithText("Reportar erro").fetchSemanticsNode().boundsInRoot.top
-        assertTrue(avisa < reportar)
+        val limites = { texto: String -> regra.onNodeWithText(texto).fetchSemanticsNode().boundsInRoot }
+        assertTrue(limites("Todas").bottom <= limites("Avisa-me").top)
+        assertTrue(limites("Avisa-me").bottom <= limites("A carregar…").top)
         regra.onNodeWithText("Avisa-me").performClick()
         assertEquals(1, toques)
     }

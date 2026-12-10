@@ -243,6 +243,13 @@ fun ParagemConteudo(
             }
         }
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+            // Por cima das chegadas: uma paragem pode ter dezenas, e por baixo delas o botão não se encontrava.
+            // Sem linhas à vista não há o que escolher; se a paragem já está vigiada, "Parar" serve sempre.
+            BotaoPrincipal(aoAvisaMe, Modifier.fillMaxWidth(), ativo = vigiada || linhasPresentes.isNotEmpty()) {
+                Icon(Icones.Avisar, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(if (vigiada) R.string.avisame_vigiar_parar else R.string.avisame))
+            }
             alertas.forEach { CartaoAlerta(it) }
             // Com o relógio do ecrã: um relato que acabou desde a última leitura sai já, sem esperar por outro pedido.
             relatos.filter { it.expiraEm > agora.toEpochMilli() }.forEach { r ->
@@ -266,12 +273,6 @@ fun ParagemConteudo(
                         }
                     }
                 }
-            }
-            // Sem linhas à vista não há o que escolher; se a paragem já está vigiada, "Parar" serve sempre.
-            BotaoPrincipal(aoAvisaMe, Modifier.padding(top = 16.dp).fillMaxWidth(), ativo = vigiada || linhasPresentes.isNotEmpty()) {
-                Icon(Icones.Avisar, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(if (vigiada) R.string.avisame_vigiar_parar else R.string.avisame))
             }
             relatar()
             fotos()
