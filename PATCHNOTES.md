@@ -2,6 +2,10 @@
 
 A versão mais recente aparece primeiro.
 
+## 0.6.1 — «Avisa-me» à vista
+
+- Na paragem, o botão «Avisa-me» passou para cima das chegadas. Antes ficava no fim da lista, depois de todos os horários do dia.
+
 ## 0.6.0 — Rotas mais arrumadas e «Melhor para ti»
 
 - As linhas que saem da mesma paragem e te deixam na mesma paragem ficam num só cartão, com as próximas partidas de todas. A lista deixa de repetir a mesma linha a horas diferentes e mostra mais caminhos.
