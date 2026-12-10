@@ -4,7 +4,7 @@ A versão mais recente aparece primeiro.
 
 ## 0.6.1 — «Avisa-me» à vista
 
-- Na paragem, o botão «Avisa-me» passou para cima das chegadas. Antes ficava no fim da lista, depois de todos os horários do dia.
+- Na paragem, o botão «Avisa-me» passou para cima das chegadas. Antes ficava por baixo de todas elas.
 - Corrigido: numa viagem, o aviso «O 1715 chega em 16 min» ficava na barra com a hora antiga. Agora sai ao fim de 30 segundos, e a notificação da viagem continua com a hora certa.
 
 ## 0.6.0 — Rotas mais arrumadas e «Melhor para ti»
