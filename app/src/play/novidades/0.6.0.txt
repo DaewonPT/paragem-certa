@@ -1,0 +1,5 @@
+• As linhas com as mesmas paragens ficam num só cartão, com as próximas partidas de todas.
+• "Melhor para ti": a rota mais parecida com as que costumas fazer aparece primeiro.
+• Corrigido: faltavam rotas com mudança a pé entre estações, e "Partir agora" às vezes vinha vazio.
+• Autocarros e elétricos da Carris ao vivo, no mapa, nas linhas e nas paragens.
+• Nas Rotas, um botão troca a partida com a chegada.

@@ -24,6 +24,13 @@ A ordem conta: o `wrangler.jsonc` exige cinco segredos (`secrets.required`), e o
 
 **AAB da Play:** cada tag `v*` gera também o `paragem-certa-play-X.Y.Z.aab`, assinado com a mesma chave do APK. Fica nos artefactos da corrida do **Android** durante 30 dias e nunca vai para a Release. Sem tag, usa **Android → Run workflow** com `play_bundle` ligado.
 
+**Teste interno da Play:** cada tag `v*` também lança esse AAB no teste interno, com o texto de `app/src/play/novidades/X.Y.Z.txt` (até 500 caracteres; sem ele, o **Android** fica vermelho logo no `main`). Para o fazer sem tag, usa **Android → Run workflow**, no `main`, com `play_enviar` ligado.
+
+- Não há nenhuma chave guardada: a Google reconhece a corrida deste repositório e dá-lhe um acesso de 20 minutos. Só aceita o `main` e as tags `v*`.
+- As variáveis do GitHub são `PLAY_CONTA` (o email da conta de serviço) e `PLAY_IDENTIDADE` (o fornecedor, `projects/…/providers/…`). Sem a `PLAY_CONTA`, o AAB fica só no artefacto.
+- Na Play Console, a conta de serviço só tem, e só nesta app, «Lançar apps em faixas de teste». Não consegue publicar na produção.
+- O envio leva também o que estiver pronto a enviar na Play Console, e falha se alguém lá mexer ao mesmo tempo ou se houver uma revisão a decorrer. Se falhar, corrige e repete só esse passo. Se já tiver passado, a Play recusa o mesmo número de versão.
+
 Antes de passar de 720 `/plan` por dia, fala com a equipa do Transitous no Matrix.
 
 ## 1. Entrar na Cloudflare

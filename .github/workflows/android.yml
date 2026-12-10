@@ -16,6 +16,10 @@ on:
         description: Gerar o AAB assinado da Play (fica num artefacto da corrida, não vai para a Release)
         type: boolean
         default: false
+      play_enviar:
+        description: Gerar o AAB da Play e lançá-lo no teste interno (só no main; as tags v* já o fazem sozinhas)
+        type: boolean
+        default: false
 
 # Least privilege: everything is read-only unless a job asks for more.
 permissions:
@@ -45,6 +49,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           cache-provider: basic
+
+      # Aqui e não no envio: com a tag já criada, emendar o texto obrigava a fazer outra versão.
+      - name: Check the Play release notes of this version
+        run: |
+          VERSAO=$(sed -n 's/^val versao = "\(.*\)"$/\1/p' app/build.gradle.kts)
+          NOVIDADES="app/src/play/novidades/$VERSAO.txt"
+          [ -s "$NOVIDADES" ] || { echo "::error::Falta $NOVIDADES, o texto das novidades na Play"; exit 1; }
+          LETRAS=$(LC_ALL=C.UTF-8 wc -m < "$NOVIDADES")
+          [ "$LETRAS" -le 500 ] || { echo "::error::$NOVIDADES tem $LETRAS caracteres e a Play só aceita 500"; exit 1; }
 
       # A variante play só se compila: o atualizar/Atualizacoes.kt dela é uma cópia vazia, feita à mão, da API da pessoal.
       - name: Test, screenshot check, lint and debug APK
@@ -197,11 +210,13 @@ jobs:
 
   play:
     name: Signed Play bundle (AAB)
-    # Tags v* and Run workflow with play_bundle on. The AAB stays a run artifact: it never goes to the public Release.
-    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || inputs.play_bundle
+    # Tags v* and Run workflow with play_bundle or play_enviar on. The AAB stays a run artifact: it never goes to the public Release.
+    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || inputs.play_bundle || inputs.play_enviar
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    outputs:
+      ficheiro: ${{ steps.aab.outputs.ficheiro }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -264,3 +279,43 @@ jobs:
           overwrite: true
           if-no-files-found: error
           retention-days: 30
+
+  play-teste-interno:
+    name: Release to the Google Play internal test
+    # Sem a variável PLAY_CONTA (a conta de serviço da Google), o AAB fica só no artefacto e envia-se à mão.
+    if: ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || inputs.play_enviar) && vars.PLAY_CONTA != ''
+    needs: play
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write # the run proves who it is to Google; no key is stored anywhere
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.play.outputs.ficheiro }}
+          path: aab
+          skip-decompress: true # an AAB is a zip and must arrive as is
+
+      - id: google
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.PLAY_IDENTIDADE }}
+          service_account: ${{ vars.PLAY_CONTA }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          access_token_lifetime: 1200s
+          create_credentials_file: false
+          export_environment_variables: false
+
+      - name: Upload the bundle and release it to the internal test
+        env:
+          TOKEN: ${{ steps.google.outputs.access_token }}
+          AAB: ${{ needs.play.outputs.ficheiro }}
+        run: |
+          VERSAO=${AAB#paragem-certa-play-}
+          python3 .github/play-teste-interno.py "aab/$AAB" "app/src/play/novidades/${VERSAO%.aab}.txt"
