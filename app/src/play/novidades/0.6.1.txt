@@ -1,1 +1,2 @@
 • Na paragem, o botão «Avisa-me» passou para cima das chegadas. Antes ficava no fim da lista, depois de todos os horários do dia.
+• Corrigido: numa viagem, o aviso com os minutos que faltam para o autocarro ficava na barra com a hora antiga. Agora sai sozinho.
