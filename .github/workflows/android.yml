@@ -26,7 +26,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Um push novo no main não pode parar a meio um envio para a Play.
+  group: ${{ github.workflow }}-${{ github.ref }}${{ inputs.play_enviar && '-play' || '' }}
   cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
@@ -50,7 +51,7 @@ jobs:
         with:
           cache-provider: basic
 
-      # Aqui e não no envio: com a tag já criada, emendar o texto obrigava a fazer outra versão.
+      # Aqui e não no envio, para a falta se ver antes de criar a tag: a corrida de uma tag usa sempre o texto do commit dela.
       - name: Check the Play release notes of this version
         run: |
           VERSAO=$(sed -n 's/^val versao = "\(.*\)"$/\1/p' app/build.gradle.kts)
@@ -215,8 +216,6 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    outputs:
-      ficheiro: ${{ steps.aab.outputs.ficheiro }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -297,8 +296,10 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: ${{ needs.play.outputs.ficheiro }}
+          # Pelo padrão e não pelo nome vindo do job play: o GitHub apaga os outputs que tenham dentro o valor de um segredo.
+          pattern: '*.aab'
           path: aab
+          merge-multiple: true
           skip-decompress: true # an AAB is a zip and must arrive as is
 
       - id: google
@@ -315,7 +316,7 @@ jobs:
       - name: Upload the bundle and release it to the internal test
         env:
           TOKEN: ${{ steps.google.outputs.access_token }}
-          AAB: ${{ needs.play.outputs.ficheiro }}
         run: |
-          VERSAO=${AAB#paragem-certa-play-}
-          python3 .github/play-teste-interno.py "aab/$AAB" "app/src/play/novidades/${VERSAO%.aab}.txt"
+          AAB=$(echo aab/*.aab)
+          VERSAO=${AAB#aab/paragem-certa-play-}
+          python3 .github/play-teste-interno.py "$AAB" "app/src/play/novidades/${VERSAO%.aab}.txt"

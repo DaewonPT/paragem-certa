@@ -28,8 +28,8 @@ A ordem conta: o `wrangler.jsonc` exige cinco segredos (`secrets.required`), e o
 
 - Não há nenhuma chave guardada: a Google reconhece a corrida deste repositório e dá-lhe um acesso de 20 minutos. Só aceita o `main` e as tags `v*`.
 - As variáveis do GitHub são `PLAY_CONTA` (o email da conta de serviço) e `PLAY_IDENTIDADE` (o fornecedor, `projects/…/providers/…`). Sem a `PLAY_CONTA`, o AAB fica só no artefacto.
-- Na Play Console, a conta de serviço só tem, e só nesta app, «Lançar apps em faixas de teste». Não consegue publicar na produção.
-- O envio leva também o que estiver pronto a enviar na Play Console, e falha se alguém lá mexer ao mesmo tempo ou se houver uma revisão a decorrer. Se falhar, corrige e repete só esse passo. Se já tiver passado, a Play recusa o mesmo número de versão.
+- Na Play Console, a conta de serviço só tem, e só nesta app, «Lançar apps para faixas de teste». Não consegue publicar na produção.
+- O envio leva também o que estiver pronto a enviar na Play Console, e falha se alguém lá mexer ao mesmo tempo ou se houver uma revisão a decorrer. Se falhar, espera ou corrige e repete só esse trabalho (**Re-run failed jobs**). Se a correção for no repositório, a repetição continua a usar o commit antigo: envia-a para o `main` e usa o **Run workflow** com `play_enviar`. Se o envio já tiver passado, a Play recusa o mesmo número de versão.
 
 Antes de passar de 720 `/plan` por dia, fala com a equipa do Transitous no Matrix.
 

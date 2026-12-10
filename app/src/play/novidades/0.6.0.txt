@@ -1,5 +1,5 @@
-• As linhas com as mesmas paragens ficam num só cartão, com as próximas partidas de todas.
-• "Melhor para ti": a rota mais parecida com as que costumas fazer aparece primeiro.
+• Nas Rotas, as linhas que te levam da mesma paragem à mesma paragem ficam num só cartão, com as próximas partidas de todas.
+• "Melhor para ti": depois de 3 viagens começadas na app, a rota mais parecida com as que costumas fazer aparece primeiro.
 • Corrigido: faltavam rotas com mudança a pé entre estações, e "Partir agora" às vezes vinha vazio.
 • Autocarros e elétricos da Carris ao vivo, no mapa, nas linhas e nas paragens.
 • Nas Rotas, um botão troca a partida com a chegada.
