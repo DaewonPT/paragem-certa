@@ -316,6 +316,44 @@ class ServicoViagemTest {
         assertFalse(shadowOf(s.get()).isStoppedBySelf)
     }
 
+    @Test fun oAvisoDaEtapaSeguinteSaiAoFimDe30Segundos() {
+        shadowOf(c).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        shadowOf(localizacao).setProviderEnabled(LocationManager.GPS_PROVIDER, true)
+        comecar(CASA_AO_TRABALHO)
+        passarOTempo(5)
+        shadowOf(localizacao).simulateLocation(posicao(38.70)) // chegou à paragem
+        fio.idle()
+        assertTrue(avisoPostado()!!.startsWith("O 736 parte às "))
+        passarOTempo(25)
+        assertNotNull(avisoPostado())
+        passarOTempo(10)
+        assertNull(avisoPostado()) // a hora dele já não se atualizava; a da notificação fixa sim
+    }
+
+    @Test fun oFimDoAvisoDaEtapaNaoLevaOAvisoQueVeioDepois() {
+        val i = CASA_AO_TRABALHO
+        val a = Percurso(emptyList(), i.etapas[1].paragens).noPercurso
+        shadowOf(c).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        shadowOf(localizacao).setProviderEnabled(LocationManager.GPS_PROVIDER, true)
+        FicheirosViagem.gravarPlano(c, plano(i))
+        FicheirosViagem.gravarEstado(
+            c, Viagem(i).inicio(T0).copy(
+                etapa = 1, fase = Fase.A_BORDO, progresso = a[4] + 100, avisados = setOf(Evento.PREPARA_TE, Evento.SAI_AGORA),
+                ultimoGps = T0, atualizado = T0,
+            ),
+        )
+        agora = T0.plusSeconds(30)
+        val s = servico(ServicoViagem.ACAO_RETOMAR).create().startCommand(0, 1)
+        pedir(s, Notificacoes.ACAO_JA_SAI)
+        assertTrue(avisoPostado()!!.startsWith("A pé até Trabalho"))
+        passarOTempo(10)
+        shadowOf(localizacao).simulateLocation(posicao(38.7255)) // chegou ao trabalho
+        fio.idle()
+        assertEquals("Chegaste a Trabalho", avisoPostado())
+        passarOTempo(40)
+        assertEquals("Chegaste a Trabalho", avisoPostado())
+    }
+
     @Test fun depoisDeChegarOServicoSoParaQuandoOAlarmeAcaba() {
         val s = retomarABordo(avisados = setOf(Evento.PREPARA_TE)) { it[4] + 100 }
         // 11 m antes de Oriente: Sai agora e Chegou no mesmo passo.

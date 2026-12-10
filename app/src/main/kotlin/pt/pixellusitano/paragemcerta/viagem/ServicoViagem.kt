@@ -66,6 +66,7 @@ private const val RELOGIO_MS = 5_000L
 private const val GPS_POUPAR_MS = 10_000L
 private const val GPS_PRECISO_MS = 1_000L
 private const val SEM_PRECISAO = 999f
+private const val AVISO_ETAPA_MS = 30_000L
 // O mesmo teto da guarda do motor (2 h de atraso + 30 min): o telemóvel fica acordado enquanto a viagem puder correr.
 private val BLOQUEIO_MAX = Duration.ofHours(2).plusMinutes(30)
 internal val CM_INTERVALO = Duration.ofSeconds(30)
@@ -109,6 +110,9 @@ class ServicoViagem : Service() {
 
     /** Até quando o último aviso está a tocar (uptimeMillis): o serviço não pára antes, o Android calava o áudio. */
     private var alarmeAte = 0L
+
+    /** Tira da barra o aviso da etapa seguinte, se entretanto não veio outro. */
+    private var fimDoAvisoDaEtapa: Job? = null
 
     /** O autocarro que a pessoa espera (trip_id e partida ao vivo), tirado das chegadas enquanto se espera por ele. */
     private var viagemCm: AutocarroCm? = null
@@ -371,6 +375,13 @@ class ServicoViagem : Service() {
     /** A notificação do aviso e o alarme (se não estiver silenciado), sempre antes de o serviço parar. */
     private fun avisar(c: Corrida, evento: Evento) {
         gestor.notify(Notificacoes.ID_AVISO, Notificacoes.aviso(this, evento, c.plano, c.estado, c.viagem))
+        // O aviso da etapa ("chega em 16 min") não se atualiza: sai, e fica a notificação fixa, com a hora certa. Não é com o
+        // setTimeoutAfter porque os avisos partilham o id, e o prazo deste podia levar um "Sai agora".
+        fimDoAvisoDaEtapa?.cancel()
+        fimDoAvisoDaEtapa = if (evento != Evento.ETAPA_SEGUINTE) null else scope.launch {
+            delay(AVISO_ETAPA_MS)
+            gestor.cancel(Notificacoes.ID_AVISO)
+        }
         val ms = Alarme.duracaoMs(evento)
         if (ms > 0 && !c.estado.silenciado) {
             alarme(evento, c.plano.som, c.plano.vibrar)
